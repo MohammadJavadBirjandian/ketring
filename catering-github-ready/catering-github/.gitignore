@@ -1,7 +1,0 @@
-# Laravel generated at deployment
-/catering-backend/
-/vendor/
-/node_modules/
-/.env
-/.phpunit.cache
-/storage/*.key
