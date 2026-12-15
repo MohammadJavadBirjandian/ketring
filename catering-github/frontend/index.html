@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>سامانه تجمیع و فاکتور کترینگ</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f5f9;--c:#fff;--p:#1d4e89;--t:#1b2433;--m:#6b7586;--b:#dde3ec;--ok:#1a8f5a;--bad:#c0392b;--w:#b9770e}
 *{box-sizing:border-box}
@@ -48,6 +49,26 @@ td input,td select{margin:0;min-width:70px}
 #loginBox{max-width:420px;margin:9vh auto;background:#fff;border:1px solid var(--b);border-radius:16px;padding:24px;box-shadow:0 10px 35px #152b4512}
 #loginBox h2{margin-top:0;color:var(--p)}#loginBox .btn{width:100%;margin-top:12px}
 #authStatus{font-size:12px;color:var(--m);margin-top:10px}
+.dpw{display:block;position:relative}.dpw input{padding-left:38px}
+.dpi{position:absolute;left:5px;top:calc(50% + 2px);transform:translateY(-50%);border:0;background:transparent;color:var(--p);cursor:pointer;padding:4px;border-radius:6px;display:flex}
+.dpi:hover{background:#e8edf5}
+#dpPop{position:fixed;z-index:10000;width:262px;background:#fff;border:1px solid var(--b);border-radius:12px;box-shadow:0 12px 35px #152b4533;padding:10px;font-size:13px;color:var(--t)}
+#dpPop .dph{display:flex;gap:4px;align-items:center;margin-bottom:8px}
+#dpPop .dph select{margin:0;padding:4px;flex:1;min-width:0}
+#dpPop .dph button,#dpPop .dpf button{border:1px solid var(--b);background:#f0f3f8;border-radius:8px;padding:4px 10px;font:inherit;cursor:pointer;color:var(--p)}
+#dpPop .dpg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+#dpPop u{text-decoration:none;color:var(--m);font-size:11px;padding:4px 0}
+#dpPop b{font-weight:400;padding:6px 0;border-radius:8px;cursor:pointer}
+#dpPop b:hover{background:#e8edf5}#dpPop b.fri{color:var(--bad)}
+#dpPop b.tod{border:1px solid var(--p)}#dpPop b.sel{background:var(--p);color:#fff}
+#dpPop .dpf{display:flex;justify-content:space-between;margin-top:8px}
+.ovl{position:fixed;inset:0;background:#0f1a2c80;z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.mbox{background:#fff;border-radius:14px;width:min(720px,100%);box-shadow:0 20px 60px #0006;display:flex;flex-direction:column;max-height:92vh}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--b)}.mh h3{margin:0;font-size:15px}
+.mb{padding:16px;overflow:auto}.mf{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--b);justify-content:flex-start}
+.xlb{margin:0 0 10px}.btn.fbtn{display:inline-block;margin:0}
+.errl{max-height:200px;overflow:auto;background:#fdf3f1;border:1px solid #f3c9c3;border-radius:8px;padding:8px;font-size:12px;color:var(--bad)}
+pre.code{direction:ltr;text-align:left;background:#0f1a2c;color:#d7e3f8;padding:10px;border-radius:8px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
 </style>
 </head>
 <body>
@@ -58,7 +79,9 @@ const $=id=>document.getElementById(id);
 const nd=s=>String(s??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const fd=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const fa=n=>Math.round(n).toLocaleString('fa-IR');
-const num=v=>+nd(v).replace(/[,٬\s]/g,'')||0;
+const num=v=>+nd(v).replace(/[,٬\s]/g,'').replace(/٫/g,'.')||0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hasP=v=>v!==''&&v!=null&&!isNaN(+v);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const q=s=>String(s??'').replace(/"/g,'&quot;');
 const p2=n=>String(n).padStart(2,'0');
@@ -73,6 +96,156 @@ function today(){const d=new Date(),j=g2j(d.getFullYear(),d.getMonth()+1,d.getDa
 function normDate(s){const m=nd(s).trim().replace(/-/g,'/').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);if(!m)return null;const[,y,mo,d]=m.map(Number);if(mo<1||mo>12||d<1||d>31)return null;return y+'/'+p2(mo)+'/'+p2(d)}
 function per(date){const[y,m,d]=date.split('/').map(Number);return y+'/'+m+'/'+(d<=10?1:d<=20?2:3)}
 function perLabel(k){const[y,m,p]=k.split('/');return['۱ تا ۱۰','۱۱ تا ۲۰','۲۱ تا آخر'][p-1]+' '+MN[m-1]+' '+fd(y)}
+
+/* ---------- تقویم شمسی (انتخاب تاریخ) ---------- */
+function j2g(jy,jm,jd){jy+=1595;let days=-355668+(365*jy)+(~~(jy/33))*8+~~(((jy%33)+3)/4)+jd+(jm<7?(jm-1)*31:((jm-7)*30)+186);
+ let gy=400*~~(days/146097);days%=146097;
+ if(days>36524){gy+=100*~~(--days/36524);days%=36524;if(days>=365)days++}
+ gy+=4*~~(days/1461);days%=1461;
+ if(days>365){gy+=~~((days-1)/365);days=(days-1)%365}
+ let gd=days+1;const sal=[0,31,(gy%4==0&&gy%100!=0)||gy%400==0?29:28,31,30,31,30,31,31,30,31,30,31];
+ let gm;for(gm=0;gm<13&&gd>sal[gm];gm++)gd-=sal[gm];return[gy,gm,gd]}
+const jml=(y,m)=>{if(m<=6)return 31;if(m<=11)return 30;const g=j2g(y,12,30),j=g2j(g[0],g[1],g[2]);return j[1]==12&&j[2]==30?30:29};
+const jwd=(y,m,d)=>{const g=j2g(y,m,d);return(new Date(g[0],g[1]-1,g[2]).getDay()+1)%7};
+const CAL_SVG='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+const dfield=(id,val,extra='')=>`<span class="dpw"><input id="${id}" value="${q(val?fd(val):'')}" placeholder="${fd('1405/09/11')}" inputmode="numeric" autocomplete="off" ${extra} onclick="dpOpen('${id}')" oninput="dpSync()"><button type="button" class="dpi" tabindex="-1" title="تقویم" onclick="dpToggle('${id}')">${CAL_SVG}</button></span>`;
+let DP=null;
+function dpClose(){const p=$('dpPop');if(p)p.remove();DP=null}
+function dpToggle(id){if(DP&&DP.id==id&&$('dpPop'))dpClose();else dpOpen(id)}
+function dpOpen(id){const el=$(id);if(!el||el.disabled||el.readOnly)return;if(DP&&DP.id==id&&$('dpPop'))return;
+ const t=normDate(el.value)||today(),[y,m]=t.split('/').map(Number);DP={id,y,m};dpDraw()}
+function dpSync(){if(!DP||!$('dpPop'))return;const t=normDate($(DP.id).value);if(t){const[y,m]=t.split('/').map(Number);DP.y=y;DP.m=m;dpDraw()}}
+function dpNav(d){DP.m+=d;if(DP.m>12){DP.m=1;DP.y++}if(DP.m<1){DP.m=12;DP.y--}dpDraw()}
+function dpPick(ds){const id=DP.id,el=$(id);dpClose();el.value=fd(ds);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
+function dpDraw(){let p=$('dpPop');const el=$(DP.id);
+ if(!p){p=document.createElement('div');p.id='dpPop';p.dir='rtl';document.body.appendChild(p)}
+ const{y,m}=DP,len=jml(y,m),off=jwd(y,m,1),sel=normDate(el.value),tod=today();
+ let cells='';for(let i=0;i<off;i++)cells+='<i></i>';
+ for(let d=1;d<=len;d++){const ds=y+'/'+p2(m)+'/'+p2(d),wd=(off+d-1)%7;cells+=`<b class="${ds==sel?'sel':''} ${ds==tod?'tod':''} ${wd==6?'fri':''}" onmousedown="dpPick('${ds}')">${fd(d)}</b>`}
+ const yo=[];for(let k=y-12;k<=y+4;k++)yo.push(`<option value="${k}" ${k==y?'selected':''}>${fd(k)}</option>`);
+ p.innerHTML=`<div class="dph"><button type="button" onmousedown="dpNav(-1)">›</button><select onchange="DP.m=+this.value;dpDraw()">${MN.map((n,i)=>`<option value="${i+1}" ${i+1==m?'selected':''}>${n}</option>`).join('')}</select><select onchange="DP.y=+this.value;dpDraw()">${yo.join('')}</select><button type="button" onmousedown="dpNav(1)">‹</button></div><div class="dpg">${['ش','ی','د','س','چ','پ','ج'].map(x=>`<u>${x}</u>`).join('')}${cells}</div><div class="dpf"><button type="button" onmousedown="dpPick(today())">امروز</button><button type="button" onmousedown="dpClose()">بستن</button></div>`;
+ const r=el.getBoundingClientRect(),w=262,h=p.offsetHeight||300;
+ let top=r.bottom+4,left=Math.min(Math.max(8,r.right-w),innerWidth-w-8);
+ if(top+h>innerHeight-8&&r.top-h-4>8)top=r.top-h-4;
+ p.style.top=top+'px';p.style.left=left+'px'}
+document.addEventListener('mousedown',e=>{if(DP&&!e.target.closest('#dpPop')&&!e.target.closest('.dpw'))dpClose()});
+
+/* ---------- پنجره بازشو (مودال) ---------- */
+let MD=null;
+function modal(title,body,okLabel,ok){mClose();MD={ok};const o=document.createElement('div');o.id='mdl';o.className='ovl';o.dir='rtl';
+ o.innerHTML=`<div class="mbox" role="dialog"><div class="mh"><h3>${title}</h3><button type="button" class="btn s sm" onclick="mClose()">✕</button></div><div class="mb">${body}</div><div class="mf">${okLabel?`<button type="button" class="btn" id="mdOk" onclick="mOk()">${okLabel}</button>`:''}<button type="button" class="btn s" onclick="mClose()">${okLabel?'انصراف':'بستن'}</button></div></div>`;
+ o.addEventListener('mousedown',e=>{if(e.target===o)mClose()});document.body.appendChild(o);const f=o.querySelector('.mb input:not([type=hidden]),.mb select,.mb textarea');if(f)f.focus()}
+async function mOk(){if(!MD)return;const b=$('mdOk');if(b)b.disabled=true;try{const r=await MD.ok();if(r!==false)mClose()}catch(e){alert(e.message)}finally{if(b)b.disabled=false}}
+function mClose(){dpClose();const o=$('mdl');if(o)o.remove();MD=null}
+document.addEventListener('keydown',e=>{if(e.key=='Escape'){if($('dpPop'))dpClose();else if($('mdl'))mClose()}
+ else if(e.key=='Enter'&&MD&&$('mdOk')&&e.target.matches&&e.target.matches('#mdl input')&&!$('dpPop')){e.preventDefault();mOk()}});
+
+/* ---------- ورود / خروجی اکسل ---------- */
+const nrm=s=>String(s??'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\s]+/g,' ').trim();
+const key=s=>nd(nrm(s));
+const byNm=(arr,name)=>arr.find(x=>key(x.name)==key(name));
+const txt=v=>typeof v=='number'?String(v):nrm(v);
+const pctv=v=>{const t=nd(String(v??'')).replace(/[%٪\s]/g,'').replace(/٫/g,'.');if(t==='')return'';const n=+t;return isNaN(n)||n<0||n>900?NaN:n};
+const XL={
+ entries:{t:'ثبت روزانه غذا',cols:[['date','تاریخ'],['project','پروژه / گمرک'],['rest','رستوران'],['count','تعداد غذا'],['amount','مبلغ (ریال)']],extra:['وضعیت'],opt:[],
+  sample:()=>[['1405/09/11',D.projects[0]?.name||'ایکس ری چابهار',D.restaurants[0]?.name||'کترینگ خالقدادی',9,63000000]],
+  out:()=>D.entries.map(e=>[e.date,nm('projects',e.projectId),nm('restaurants',e.restId),e.count,e.amount,e.invId?'فاکتور شده':e.sent?'در حسابداری':'پیش‌نویس']),
+  parse:r=>{const date=normDate(String(r.date));if(!date)return{err:'تاریخ شمسی معتبر نیست'};
+   const pj=byNm(D.projects,r.project);if(!pj)return{err:`پروژه «${esc(r.project)}» تعریف نشده است`};
+   const rs=byNm(D.restaurants,r.rest);if(!rs)return{err:`رستوران «${esc(r.rest)}» تعریف نشده است`};
+   const count=num(r.count),amount=num(r.amount);if(count<=0||amount<=0)return{err:'تعداد و مبلغ باید بزرگ‌تر از صفر باشد'};
+   const k=pj.id+'|'+per(date);if(batches().some(b=>b.key==k&&b.inv))return{err:'این بازه قبلاً فاکتور شده است'};
+   return{ok:{date,projectId:pj.id,restId:rs.id,count,amount}}},
+  apply:v=>v.forEach(o=>D.entries.push({id:uid(),...o})),
+  api:{date:'1405/09/11',project:'ایکس ری چابهار',restaurant:'کترینگ خالقدادی',count:9,amount:63000000},note:'هر ردیف به‌عنوان ثبت جدید اضافه می‌شود.'},
+ companies:{t:'شرکت‌ها',cols:[['name','نام شرکت'],['nid','شناسه ملی'],['econ','شماره اقتصادی'],['addr','نشانی'],['profit','درصد سود اختصاصی']],opt:['nid','econ','addr','profit'],
+  sample:()=>[['شرکت نمونه','10380372771','10380372771','مشهد ...',20]],
+  out:()=>D.companies.map(c=>[c.name,c.nid||'',c.econ||'',c.addr||'',hasP(c.profit)?+c.profit:'']),
+  parse:r=>{const name=txt(r.name);if(!name)return{err:'نام شرکت خالی است'};const profit=pctv(r.profit);if(isNaN(profit))return{err:'درصد سود نامعتبر است'};
+   return{ok:{name,nid:txt(r.nid),econ:txt(r.econ),addr:txt(r.addr),profit}}},
+  apply:v=>upsert('companies',v),api:{name:'شرکت نمونه',national_id:'10380372771',economic_code:'10380372771',address:'مشهد ...',profit_percent:20},note:'اگر شرکتی با همین نام وجود داشته باشد، به‌روزرسانی می‌شود (ستون‌های خالی تغییری نمی‌دهند).'},
+ projects:{t:'پروژه‌ها',cols:[['name','نام پروژه / گمرک'],['type','نوع'],['loc','محل'],['company','شرکت خریدار'],['profit','درصد سود پروژه']],opt:['type','loc','profit'],
+  sample:()=>[['پروژه نمونه','پروژه','چابهار',D.companies[0]?.name||'شرکت نمونه',20]],
+  out:()=>D.projects.map(p=>[p.name,p.type||'',p.loc||'',nm('companies',p.companyId),hasP(p.profit)?+p.profit:'']),
+  parse:r=>{const name=txt(r.name);if(!name)return{err:'نام پروژه خالی است'};let co=null;if(txt(r.company)){co=byNm(D.companies,r.company);if(!co)return{err:`شرکت «${esc(r.company)}» تعریف نشده است`}}else if(!byNm(D.projects,name))return{err:'برای پروژه‌ی جدید، شرکت خریدار الزامی است'};
+   const profit=pctv(r.profit);if(isNaN(profit))return{err:'درصد سود نامعتبر است'};const t=txt(r.type);
+   return{ok:{name,type:t?((t=='گمرک'||t=='customs')?'گمرک':'پروژه'):'',loc:txt(r.loc),companyId:co?co.id:'',profit}}},
+  apply:v=>{v.forEach(o=>{if(!o.type&&!byNm(D.projects,o.name))o.type='پروژه'});upsert('projects',v)},api:{name:'پروژه نمونه',type:'پروژه',location:'چابهار',company:'شرکت نمونه',profit_percent:20},note:'اگر پروژه‌ای با همین نام وجود داشته باشد، به‌روزرسانی می‌شود. نوع: «پروژه» یا «گمرک».'},
+ restaurants:{t:'رستوران‌ها',cols:[['name','نام رستوران'],['phone','تلفن']],opt:['phone'],
+  sample:()=>[['رستوران نمونه','09120000000']],out:()=>D.restaurants.map(x=>[x.name,x.phone||'']),
+  parse:r=>{const name=txt(r.name);if(!name)return{err:'نام رستوران خالی است'};return{ok:{name,phone:txt(r.phone)}}},
+  apply:v=>upsert('restaurants',v),api:{name:'رستوران نمونه',phone:'09120000000'},note:'اگر رستورانی با همین نام وجود داشته باشد، به‌روزرسانی می‌شود.'},
+ foods:{t:'منوی غذا',cols:[['name','نوع غذا'],['price','قیمت فروش هر پرس (ریال)']],opt:[],
+  sample:()=>[['چلو مرغ',8000000]],out:()=>D.foods.map(f=>[f.name,f.price]),
+  parse:r=>{const name=txt(r.name);if(!name)return{err:'نام غذا خالی است'};const price=num(r.price);if(price<=0)return{err:'قیمت معتبر نیست'};return{ok:{name,price}}},
+  apply:v=>upsert('foods',v),api:{name:'چلو مرغ',price:8000000},note:'اگر غذایی با همین نام وجود داشته باشد، قیمت آن به‌روزرسانی می‌شود.'},
+ payments:{t:'دریافت و پرداخت',cols:[['date','تاریخ'],['kind','نوع (دریافت / پرداخت)'],['party','طرف حساب'],['amount','مبلغ (ریال)'],['note','توضیح']],opt:['note'],
+  sample:()=>[['1405/09/11','دریافت',D.companies[0]?.name||'شرکت نمونه',10000000,'چک ۱۲۳']],
+  out:()=>D.payments.map(p=>[p.date,p.kind=='in'?'دریافت':'پرداخت',nm(p.kind=='in'?'companies':'restaurants',p.pid),p.amount,p.note||'']),
+  parse:r=>{const date=normDate(String(r.date));if(!date)return{err:'تاریخ شمسی معتبر نیست'};const t=txt(r.kind);const kind=['دریافت','in'].includes(t)?'in':['پرداخت','out'].includes(t)?'out':null;
+   if(!kind)return{err:'نوع باید «دریافت» یا «پرداخت» باشد'};const pt=byNm(D[kind=='in'?'companies':'restaurants'],r.party);if(!pt)return{err:`طرف حساب «${esc(r.party)}» پیدا نشد`};
+   const amount=num(r.amount);if(amount<=0)return{err:'مبلغ معتبر نیست'};return{ok:{kind,pid:pt.id,date,amount,note:txt(r.note)}}},
+  apply:v=>v.forEach(o=>D.payments.push({id:uid(),...o})),api:{date:'1405/09/11',kind:'in',party:'شرکت نمونه',amount:10000000,note:'چک ۱۲۳'},note:'kind: «in» = دریافت از شرکت ، «out» = پرداخت به رستوران. هر ردیف به‌عنوان ثبت جدید اضافه می‌شود.'}};
+function upsert(k,list){list.forEach(o=>{const ex=byNm(D[k],o.name);if(!ex)D[k].push({id:uid(),...o});else Object.keys(o).forEach(f=>{if(o[f]!==''&&o[f]!=null)ex[f]=o[f]})})}
+const xlOk=()=>typeof XLSX!='undefined'||(alert('کتابخانه اکسل بارگذاری نشد؛ اتصال اینترنت را بررسی کنید.'),false);
+function xlSave(sheets,name){const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
+ sheets.forEach(([n,aoa])=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=aoa[0].map(()=>({wch:22}));XLSX.utils.book_append_sheet(wb,ws,n.slice(0,31))});XLSX.writeFile(wb,name)}
+const xlName=k=>'catering-'+k+'-'+today().replace(/\//g,'-')+'.xlsx';
+function xlExport(k){if(!xlOk())return;const X=XL[k];xlSave([[X.t,[[...X.cols.map(c=>c[1]),...(X.extra||[])],...X.out()]]],xlName(k))}
+function xlTemplate(k){if(!xlOk())return;const X=XL[k];xlSave([[X.t,[X.cols.map(c=>c[1]),...X.sample()]]],'catering-'+k+'-template.xlsx')}
+function xlInvoices(){if(!xlOk())return;
+ const a=D.invoices.map(i=>{const T=invTot(i);return[i.no,i.date,nm('companies',i.companyId),nm('projects',i.projectId),i.pk,i.pct,i.cost,Math.round(i.T),T.sale,T.vat,T.total,i.status=='approved'?'تأیید شده':'پیش‌نویس']});
+ const b=[];D.invoices.forEach(i=>i.rows.forEach(r=>b.push([i.no,r.date,r.actual,r.buy,r.food,r.price,r.qty,r.qty*r.price])));
+ xlSave([['فاکتورها',[['شماره','تاریخ','خریدار','پروژه','بازه','درصد سود','هزینه خرید','هدف فروش','جمع فروش','ارزش افزوده','جمع کل','وضعیت'],...a]],['ردیف فاکتورها',[['شماره فاکتور','تاریخ','تعداد خرید','هزینه خرید','نوع غذا','قیمت هر پرس','تعداد فروش','جمع فروش'],...b]]],xlName('invoices'))}
+function xlImport(k,el){const f=el.files[0];el.value='';if(!f||!xlOk())return;const rd=new FileReader();
+ rd.onload=()=>{try{const wb=XLSX.read(rd.result,{type:'array'});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true});xlPreview(k,rows)}catch(e){alert('خواندن فایل ممکن نشد: '+e.message)}};rd.readAsArrayBuffer(f)}
+function xlPreview(k,rows){const X=XL[k],hi=rows.findIndex(r=>r.some(c=>String(c).trim()!==''));if(hi<0)return alert('فایل خالی است.');
+ const hd=rows[hi].map(c=>key(String(c))),idx=X.cols.map(([,l])=>hd.indexOf(key(l)));
+ const miss=X.cols.filter((c,i)=>idx[i]<0&&!X.opt.includes(c[0])).map(c=>c[1]);
+ if(miss.length)return alert('ستون‌های زیر در فایل پیدا نشد: '+miss.join('، ')+'\nبرای ساخت فایل درست از «فایل نمونه» استفاده کنید.');
+ const ok=[],er=[];
+ rows.slice(hi+1).forEach((row,i)=>{if(!row.some(c=>String(c).trim()!==''))return;const r={};X.cols.forEach(([n],j)=>r[n]=idx[j]<0?'':row[idx[j]]);
+  const x=X.parse(r);if(x.err)er.push([hi+i+2,x.err]);else ok.push(x.ok)});
+ modal('ورود از اکسل — '+X.t,`<p>✔ <b>${fa(ok.length)}</b> ردیف معتبر &nbsp;—&nbsp; ✖ <b class="bad">${fa(er.length)}</b> ردیف دارای خطا</p>${er.length?`<div class="errl">${er.slice(0,30).map(e=>`<div>ردیف ${fd(e[0])}: ${e[1]}</div>`).join('')}${er.length>30?'<div>…</div>':''}</div>`:''}<p class="note">${X.note}</p>`,
+  ok.length?`ثبت ${fa(ok.length)} ردیف معتبر`:null,()=>{X.apply(ok);save();draw()})}
+const xlBar=(k,extra='')=>`<div class="row xlb noprint"><button type="button" class="btn s sm" onclick="xlExport('${k}')">⬇ خروجی اکسل</button><button type="button" class="btn s sm" onclick="xlTemplate('${k}')">📄 فایل نمونه</button><label class="btn s sm fbtn">⬆ ورود از اکسل<input type="file" hidden accept=".xlsx,.xls,.csv" onchange="xlImport('${k}',this)"></label><button type="button" class="btn s sm" onclick="apiHelp('${k}')">{ } API</button>${extra}</div>`;
+function apiHelp(k){const X=XL[k]||{t:'فاکتورها'},base=location.origin+'/api';
+ const imp=XL[k]?`\n# ورود اطلاعات\ncurl -X POST ${base}/import/${k} \\\n  -H "Authorization: Bearer TOKEN" -H "Accept: application/json" -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({rows:[XL[k].api]})}'\n# فقط بررسی بدون ثبت: "dry_run": true کنار rows`:'';
+ modal('API — '+X.t,`<p class="note">ابتدا با نام کاربری و رمز خودتان توکن بگیرید، سپس در هدر <b>Authorization: Bearer</b> بفرستید.</p><pre class="code">${esc(`# دریافت توکن\ncurl -X POST ${base}/login \\\n  -H "Accept: application/json" -H "Content-Type: application/json" \\\n  -d '{"email":"USERNAME","password":"PASSWORD"}'\n\n# خروجی JSON  (برای CSV: ?format=csv)\ncurl ${base}/export/${k} \\\n  -H "Authorization: Bearer TOKEN" -H "Accept: application/json"${imp}`)}</pre>${XL[k]?`<p class="note">${X.note}</p>`:''}<p class="note">منابع قابل خروجی: entries, companies, projects, restaurants, foods, payments, invoices — منابع قابل ورود: entries, companies, projects, restaurants, foods, payments.</p>`,null)}
+
+/* ---------- حساب کاربری و کاربران ---------- */
+const RL={admin:'مدیر',accounting:'حسابدار',operator:'بهره‌بردار'};
+function tabHook(id){if(id=='users')loadUsers()}
+function accountModal(){const u=AUTH.user||{};
+ modal('حساب کاربری من (تغییر نام کاربری و رمز عبور)',`<div class="grid"><label>نام کاربری<input id="a_user" dir="ltr" value="${q(u.email)}" autocomplete="username"></label>
+ <label>رمز عبور فعلی (الزامی)<input id="a_cur" type="password" dir="ltr" autocomplete="current-password"></label>
+ <label>رمز عبور جدید (اگر نمی‌خواهید عوض شود خالی بگذارید)<input id="a_new" type="password" dir="ltr" autocomplete="new-password"></label>
+ <label>تکرار رمز عبور جدید<input id="a_new2" type="password" dir="ltr" autocomplete="new-password"></label></div><p class="note">رمز جدید حداقل ۸ کاراکتر باشد. پس از تغییر رمز، سایر دستگاه‌هایی که با این حساب وارد شده‌اند خارج می‌شوند.</p>`,'ذخیره',async()=>{
+  const user=$('a_user').value.trim(),cur=$('a_cur').value,pw=$('a_new').value,pw2=$('a_new2').value;
+  if(!cur)return alert('رمز عبور فعلی را وارد کنید.'),false;
+  if(user.length<3)return alert('نام کاربری حداقل ۳ کاراکتر باشد.'),false;
+  if(pw&&pw.length<8)return alert('رمز جدید حداقل ۸ کاراکتر باشد.'),false;
+  if(pw!==pw2)return alert('تکرار رمز جدید یکسان نیست.'),false;
+  if(user==u.email&&!pw)return alert('تغییری وارد نشده است.'),false;
+  try{const x=await api('/me/credentials','PUT',{current_password:cur,username:user,password:pw||null,password_confirmation:pw2||null});
+   AUTH.user=x;localStorage.setItem('catering_auth',JSON.stringify(AUTH));draw();setTimeout(()=>alert('اطلاعات حساب ذخیره شد.'),50)}
+  catch(e){alert(e.message);return false}})}
+async function loadUsers(){try{ui.users=await api('/users');draw()}catch(e){alert(e.message)}}
+function vUsers(){const U=ui.users;if(!U)return'<div class="card">در حال بارگذاری...</div>';
+ return`<div class="card"><h3>کاربران و دسترسی‌ها</h3><div class="row" style="margin:0 0 10px"><button class="btn" onclick="userModal()">+ کاربر جدید</button></div><div class="tw"><table><tr><th>نام</th><th>نام کاربری</th><th>نقش</th><th></th></tr>
+ ${U.map(u=>`<tr><td>${esc(u.name)}</td><td dir="ltr" style="text-align:right">${esc(u.email)}</td><td>${RL[u.role]||esc(u.role)}</td><td><button class="btn s sm" onclick="userModal(${u.id})">ویرایش نام کاربری / رمز</button> ${u.id==AUTH.user?.id?'':`<button class="btn d sm" onclick="delUser(${u.id})">حذف</button>`}</td></tr>`).join('')}</table></div>
+ <p class="note">برای تغییر نام کاربری یا رمز خودتان از دکمه «حساب کاربری» بالای صفحه استفاده کنید.</p></div>`}
+function userModal(id){if(id&&id==AUTH.user?.id)return accountModal();const u=id?ui.users.find(x=>x.id==id):{name:'',email:'',role:'operator'};
+ modal(id?'ویرایش کاربر':'کاربر جدید',`<div class="grid"><label>نام نمایشی<input id="u_name" value="${q(u.name)}"></label><label>نام کاربری<input id="u_user" dir="ltr" value="${q(u.email)}" autocomplete="off"></label>
+ <label>نقش<select id="u_role">${Object.entries(RL).map(([k,v])=>`<option value="${k}" ${u.role==k?'selected':''}>${v}</option>`).join('')}</select></label>
+ <label>${id?'رمز عبور جدید (خالی = بدون تغییر)':'رمز عبور (حداقل ۸ کاراکتر)'}<input id="u_pw" type="password" dir="ltr" autocomplete="new-password"></label></div>`,'ذخیره',async()=>{
+  const b={name:$('u_name').value.trim(),email:$('u_user').value.trim(),role:$('u_role').value,password:$('u_pw').value};
+  if(!b.name||b.email.length<3)return alert('نام و نام کاربری (حداقل ۳ کاراکتر) را وارد کنید.'),false;
+  if(!id&&b.password.length<8)return alert('رمز عبور حداقل ۸ کاراکتر باشد.'),false;
+  if(id&&b.password&&b.password.length<8)return alert('رمز عبور حداقل ۸ کاراکتر باشد.'),false;
+  if(id&&!b.password)delete b.password;
+  try{await api(id?'/users/'+id:'/users',id?'PUT':'POST',b);await loadUsers()}catch(e){alert(e.message);return false}})}
+async function delUser(id){if(!confirm('این کاربر حذف شود؟'))return;try{await api('/users/'+id,'DELETE');await loadUsers()}catch(e){alert(e.message)}}
 
 
 /* ---------- اتصال به بک‌اند Laravel ---------- */
@@ -91,7 +264,7 @@ function loginView(){
  $('app').innerHTML=`<main id="loginBox" dir="rtl">
  <h2>🍽 ورود به سامانه کترینگ</h2>
  <p class="note">برای ورود، اطلاعات حساب کاربری تعریف‌شده در بک‌اند را وارد کنید.</p>
- <label>ایمیل<input id="loginEmail" type="email" value="admin@example.com" autocomplete="username"></label>
+ <label>نام کاربری<input id="loginEmail" type="text" dir="ltr" value="admin@example.com" autocomplete="username"></label>
  <label style="margin-top:10px">رمز عبور<input id="loginPassword" type="password" autocomplete="current-password"></label>
  <button class="btn" onclick="doLogin()">ورود</button>
  <div id="authStatus">اتصال به سرور: ${location.origin}${API_BASE}</div>
@@ -153,10 +326,11 @@ function alloc(rows,T){const base=sum(rows,r=>r.actual*r.price)||1,k=T/base;rows
  for(let i=0;i<3000;i++){const diff=T-sum(rows,r=>r.qty*r.price);let best=null,bd=Math.abs(diff);
   rows.forEach(r=>[1,-1].forEach(s=>{if(r.qty+s<1)return;const d=Math.abs(diff-s*r.price);if(d<bd){bd=d;best=[r,s]}}));
   if(!best)break;best[0].qty+=best[1]}}
+const profitOf=pj=>{const co=D.companies.find(c=>c.id==pj.companyId)||{};return hasP(pj.profit)?+pj.profit:hasP(co.profit)?+co.profit:+D.s.profit};
 function target(cost,pct){const p=pct/100;return D.s.method=='margin'?cost/(1-p):cost*(1+p)}
 function genInv(key){if(!D.foods.length)return alert('ابتدا منوی غذا را در پنل مدیریت تعریف کنید.');
  const b=batches().find(x=>x.key==key),pj=D.projects.find(p=>p.id==b.projectId),co=D.companies.find(c=>c.id==pj.companyId)||{};
- const pct=+co.profit||D.s.profit,cost=b.amt;
+ const pct=profitOf(pj),cost=b.amt;
  const rows=b.es.map(e=>({eid:e.id,date:e.date,actual:e.count,buy:e.amount}));pickFoods(rows);const T=target(cost,pct);alloc(rows,T);
  const inv={id:uid(),no:D.seq++,date:today(),projectId:pj.id,companyId:pj.companyId,key,pk:b.pk,pct,cost,T,rows,status:'draft',
   desc:`تهیه غذای پرسنل ${pj.name} از تاریخ ${fd(b.es[0].date)} لغایت ${fd(b.es[b.es.length-1].date)} به شرح پیوست می‌باشد (هزینه‌های سرویس، مخلفات و ارسال در مبلغ فاکتور لحاظ گردیده است)`};
@@ -167,57 +341,71 @@ function parties(){
  return{C,R}}
 
 /* ---------- نمای کلی ---------- */
-function tabs(role,list){return`<div class="tabs noprint">${list.map(([id,l])=>`<button class="${ui.tab[role]==id?'on':''}" onclick="ui.tab['${role}']='${id}';ui.edit=null;ui.inv=null;ui.pay=null;draw()">${l}</button>`).join('')}</div>`}
-function draw(){if(!AUTH){loginView();return}const R={op:['بهره‌برداری',vOp],mg:['مدیریت',vMg],ac:['حسابداری',vAc]};const role=AUTH.user?.role||'operator';const allowed=role==='admin'?['op','mg','ac']:role==='accounting'?['ac']:['op'];if(!allowed.includes(ui.role))ui.role=allowed[0];$('app').innerHTML=`<header class="noprint"><h1>🍽 سامانه تجمیع و فاکتور کترینگ</h1><div class="roles">${allowed.map(k=>`<button class="${ui.role==k?'on':''}" onclick="ui.role='${k}';ui.edit=null;ui.inv=null;draw()">${R[k][0]}</button>`).join('')}<button onclick="logout()">خروج</button></div></header><main>${R[ui.role][1]()}</main>`}
+function tabs(role,list){return`<div class="tabs noprint">${list.map(([id,l])=>`<button class="${ui.tab[role]==id?'on':''}" onclick="ui.tab['${role}']='${id}';ui.edit=null;ui.inv=null;ui.pay=null;draw();tabHook('${id}')">${l}</button>`).join('')}</div>`}
+function draw(){if(!AUTH){loginView();return}const R={op:['بهره‌برداری',vOp],mg:['مدیریت',vMg],ac:['حسابداری',vAc]};const role=AUTH.user?.role||'operator';const allowed=role==='admin'?['op','mg','ac']:role==='accounting'?['ac']:['op'];if(!allowed.includes(ui.role))ui.role=allowed[0];$('app').innerHTML=`<header class="noprint"><h1>🍽 سامانه تجمیع و فاکتور کترینگ</h1><div class="roles">${allowed.map(k=>`<button class="${ui.role==k?'on':''}" onclick="ui.role='${k}';ui.edit=null;ui.inv=null;draw()">${R[k][0]}</button>`).join('')}<button onclick="accountModal()">حساب کاربری</button><button onclick="logout()">خروج</button></div></header><main>${R[ui.role][1]()}</main>`}
 const opts=(arr,sel,lab=x=>x.name)=>arr.map(x=>`<option value="${x.id}" ${x.id==sel?'selected':''}>${lab(x)}</option>`).join('');
 const stat=b=>b.inv?'<span class="tag ok">فاکتور شده</span>':b.sent?'<span class="tag w">در حسابداری</span>':'<span class="tag">پیش‌نویس</span>';
 
 /* ---------- بهره‌برداری ---------- */
+function entryForm(p,ed){const pl=x=>`${x.name} (${x.type} - ${x.loc})`;
+ return`<div class="grid">
+ <label>تاریخ شمسی (تایپ کنید یا از تقویم انتخاب کنید)${dfield(p+'date',ed.date)}</label>
+ <label>پروژه / گمرک<select id="${p}proj">${opts(D.projects,ed.projectId,pl)}</select></label>
+ <label>رستوران تأمین‌کننده<select id="${p}rest">${opts(D.restaurants,ed.restId)}</select></label>
+ <label>تعداد غذا<input id="${p}cnt" inputmode="numeric" value="${q(ed.count)}"></label>
+ <label>جمع کل مبلغ غذا در این تاریخ (ریال)<input id="${p}amt" inputmode="numeric" value="${q(ed.amount)}"></label></div>`}
 function vOp(){
- const ed=ui.edit&&ui.edit.k=='entries'?D.entries.find(x=>x.id==ui.edit.id):{date:today(),count:'',amount:''};
- const pl=p=>`${p.name} (${p.type} - ${p.loc})`;
- let h=`<div class="card"><h3>${ed.id?'ویرایش ردیف':'ثبت غذای روزانه'}</h3><div class="grid">
- <label>تاریخ شمسی (مثال ۱۴۰۵/۰۹/۱۱)<input id="e_date" value="${q(fd(ed.date))}"></label>
- <label>پروژه / گمرک<select id="e_proj">${opts(D.projects,ed.projectId,pl)}</select></label>
- <label>رستوران تأمین‌کننده<select id="e_rest">${opts(D.restaurants,ed.restId)}</select></label>
- <label>تعداد غذا<input id="e_cnt" inputmode="numeric" value="${q(ed.count)}"></label>
- <label>جمع کل مبلغ غذا در این تاریخ (ریال)<input id="e_amt" inputmode="numeric" value="${q(ed.amount)}"></label></div>
- <div class="row"><button class="btn" onclick="saveE()">${ed.id?'ذخیره تغییرات':'ثبت'}</button>${ed.id?'<button class="btn s" onclick="ui.edit=null;draw()">انصراف</button>':''}<button class="btn s" onclick="$('e_date').value=fd(today())">امروز</button></div></div>`;
+ let h=`<div class="card"><h3>ثبت غذای روزانه</h3>${entryForm('e_',{date:today(),count:'',amount:''})}
+ <div class="row"><button class="btn" onclick="saveE()">ثبت</button><button class="btn s" onclick="$('e_date').value=fd(today())">امروز</button></div>
+ <div style="margin-top:12px">${xlBar('entries')}</div></div>`;
  const bs=batches();
  h+=`<div class="card"><h3>گزارش ثبت‌ها به تفکیک بازه ۱۰ روزه</h3><div class="tw"><table><tr><th>تاریخ</th><th>پروژه / گمرک</th><th>نوع</th><th>محل</th><th>رستوران</th><th>تعداد</th><th>مبلغ (ریال)</th><th></th></tr>`;
  bs.forEach(b=>{const pj=D.projects.find(p=>p.id==b.projectId)||{};
   h+=`<tr class="h"><td colspan="5">${pj.name||'—'} — بازه ${perLabel(b.pk)} ${stat(b)}</td><td>${fa(b.cnt)}</td><td>${fa(b.amt)}</td><td>${b.sent?'':`<button class="btn g sm" onclick="sendB('${b.key}')">تأیید و ارسال به حسابداری</button>`}</td></tr>`;
-  b.es.forEach(e=>h+=`<tr><td>${fd(e.date)}</td><td>${pj.name||'—'}</td><td>${pj.type||''}</td><td>${pj.loc||''}</td><td>${nm('restaurants',e.restId)}</td><td>${fa(e.count)}</td><td>${fa(e.amount)}</td><td>${e.sent?'🔒':`<button class="btn s sm" onclick="ui.edit={k:'entries',id:'${e.id}'};draw()">ویرایش</button> <button class="btn d sm" onclick="delE('${e.id}')">حذف</button>`}</td></tr>`)});
+  b.es.forEach(e=>h+=`<tr><td>${fd(e.date)}</td><td>${pj.name||'—'}</td><td>${pj.type||''}</td><td>${pj.loc||''}</td><td>${nm('restaurants',e.restId)}</td><td>${fa(e.count)}</td><td>${fa(e.amount)}</td><td>${e.sent?'🔒':`<button class="btn s sm" onclick="editE('${e.id}')">ویرایش</button> <button class="btn d sm" onclick="delE('${e.id}')">حذف</button>`}</td></tr>`)});
  return h+(bs.length?'':'<tr><td colspan="8">موردی ثبت نشده است.</td></tr>')+'</table></div><p class="note">پس از «تأیید و ارسال»، ردیف‌های آن بازه قفل می‌شوند (حسابداری در صورت نیاز می‌تواند بازگرداند).</p></div>'}
-function saveE(){const date=normDate($('e_date').value);if(!date)return alert('تاریخ شمسی معتبر نیست.');
- const o={date,projectId:$('e_proj').value,restId:$('e_rest').value,count:num($('e_cnt').value),amount:num($('e_amt').value)};
- if(!o.projectId||!o.restId)return alert('پروژه و رستوران را انتخاب کنید (از پنل مدیریت تعریف می‌شوند).');
- if(o.count<=0||o.amount<=0)return alert('تعداد و مبلغ باید بزرگ‌تر از صفر باشد.');
- const k=o.projectId+'|'+per(date);if(batches().find(b=>b.key==k&&b.inv&&b.es.every(e=>e.id!=(ui.edit||{}).id)))return alert('این بازه قبلاً فاکتور شده است.');
- if(ui.edit)Object.assign(D.entries.find(x=>x.id==ui.edit.id),o);else D.entries.push({id:uid(),...o});
- ui.edit=null;save();draw()}
+function readEntry(p,selfId){const date=normDate($(p+'date').value);if(!date)return alert('تاریخ شمسی معتبر نیست.'),null;
+ const o={date,projectId:$(p+'proj').value,restId:$(p+'rest').value,count:num($(p+'cnt').value),amount:num($(p+'amt').value)};
+ if(!o.projectId||!o.restId)return alert('پروژه و رستوران را انتخاب کنید (از پنل مدیریت تعریف می‌شوند).'),null;
+ if(o.count<=0||o.amount<=0)return alert('تعداد و مبلغ باید بزرگ‌تر از صفر باشد.'),null;
+ const k=o.projectId+'|'+per(date);if(batches().find(b=>b.key==k&&b.inv&&b.es.every(e=>e.id!=selfId)))return alert('این بازه قبلاً فاکتور شده است.'),null;
+ return o}
+function saveE(){const o=readEntry('e_');if(!o)return;D.entries.push({id:uid(),...o});save();draw()}
+function editE(id){const ed=D.entries.find(x=>x.id==id);if(!ed)return;
+ modal('ویرایش ردیف ثبت غذا',entryForm('m_',ed),'ذخیره تغییرات',()=>{const o=readEntry('m_',id);if(!o)return false;Object.assign(ed,o);save();draw()})}
 function delE(id){if(confirm('این ردیف حذف شود؟')){D.entries=D.entries.filter(e=>e.id!=id);save();draw()}}
 function sendB(k){if(!confirm('اطلاعات این بازه تأیید و برای حسابداری ارسال شود؟'))return;batches().find(b=>b.key==k).es.forEach(e=>e.sent=true);save();draw()}
 
 /* ---------- مدیریت ---------- */
 const SCH={
  companies:{t:'شرکت‌ها (خریداران)',f:[['name','نام شرکت'],['nid','شناسه ملی'],['econ','شماره اقتصادی'],['addr','نشانی'],['profit','درصد سود اختصاصی (اختیاری)','num']]},
- projects:{t:'پروژه‌ها / گمرک‌ها',f:[['name','نام'],['type','نوع','sel',['پروژه','گمرک']],['loc','محل'],['companyId','شرکت خریدار','ref','companies']]},
+ projects:{t:'پروژه‌ها / گمرک‌ها',f:[['name','نام'],['type','نوع','sel',['پروژه','گمرک']],['loc','محل'],['companyId','شرکت خریدار','ref','companies'],['profit','درصد سود اختصاصی پروژه (اختیاری)','num']]},
  restaurants:{t:'رستوران‌ها (تأمین‌کنندگان)',f:[['name','نام رستوران'],['phone','تلفن']]},
  foods:{t:'منوی غذا و قیمت فروش (ثابت)',f:[['name','نوع غذا'],['price','قیمت فروش هر پرس (ریال)','num']]}};
-function vCrud(k){const S=SCH[k],ed=ui.edit&&ui.edit.k==k?D[k].find(x=>x.id==ui.edit.id):{};
- const inp=([n,l,t,o])=>`<label>${l}`+(t=='sel'?`<select id="${k}_${n}">${o.map(x=>`<option ${ed[n]==x?'selected':''}>${x}</option>`).join('')}</select>`:t=='ref'?`<select id="${k}_${n}">${opts(D[o],ed[n])}</select>`:`<input id="${k}_${n}" ${t=='num'?'inputmode="numeric"':''} value="${q(t=='num'&&ed[n]?fd(ed[n]):ed[n])}">`)+'</label>';
- const cell=(x,[n,,t,o])=>t=='ref'?nm(o,x[n]):t=='num'?(x[n]?fa(x[n]):'—'):(x[n]||'');
- return`<div class="card"><h3>${S.t}</h3><div class="grid">${S.f.map(inp).join('')}</div><div class="row"><button class="btn" onclick="saveC('${k}')">${ed.id?'ذخیره':'افزودن'}</button>${ed.id?'<button class="btn s" onclick="ui.edit=null;draw()">انصراف</button>':''}</div>
- <div class="tw" style="margin-top:12px"><table><tr>${S.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${D[k].map(x=>`<tr>${S.f.map(f=>`<td>${cell(x,f)}</td>`).join('')}<td><button class="btn s sm" onclick="ui.edit={k:'${k}',id:'${x.id}'};draw()">ویرایش</button> <button class="btn d sm" onclick="delC('${k}','${x.id}')">حذف</button></td></tr>`).join('')}</table></div></div>`}
-function saveC(k){const o={};SCH[k].f.forEach(([n,,t])=>{const v=$(k+'_'+n).value;o[n]=t=='num'?(v===''?'':num(v)):v.trim()});
- if(!o.name)return alert('نام را وارد کنید.');if(k=='foods'&&o.price<=0)return alert('قیمت معتبر وارد کنید.');if(k=='projects'&&!o.companyId)return alert('ابتدا شرکت تعریف کنید.');
- if(ui.edit&&ui.edit.k==k)Object.assign(D[k].find(x=>x.id==ui.edit.id),o);else D[k].push({id:uid(),...o});ui.edit=null;save();draw()}
+function crudFields(k,p,ed){const S=SCH[k];
+ return`<div class="grid">${S.f.map(([n,l,t,o])=>`<label>${l}`+(t=='sel'?`<select id="${p}${n}">${o.map(x=>`<option ${ed[n]==x?'selected':''}>${x}</option>`).join('')}</select>`:t=='ref'?`<select id="${p}${n}">${opts(D[o],ed[n])}</select>`:`<input id="${p}${n}" ${t=='num'?'inputmode="decimal"':''} value="${q(t=='num'?(hasP(ed[n])?fd(ed[n]):''):(ed[n]??''))}">`)+'</label>').join('')}</div>`}
+function vCrud(k){const S=SCH[k];
+ const cell=(x,[n,,t,o])=>t=='ref'?nm(o,x[n]):t=='num'?(hasP(x[n])?(n=='profit'?fd(x[n])+'٪':fa(x[n])):'—'):(x[n]||'');
+ return`<div class="card"><h3>${S.t}</h3>${crudFields(k,k+'_',{})}<div class="row"><button class="btn" onclick="saveC('${k}')">افزودن</button></div><div style="margin-top:12px">${xlBar(k)}</div>
+ <div class="tw" style="margin-top:4px"><table><tr>${S.f.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr>${D[k].map(x=>`<tr>${S.f.map(f=>`<td>${cell(x,f)}</td>`).join('')}<td><button class="btn s sm" onclick="editC('${k}','${x.id}')">ویرایش</button> <button class="btn d sm" onclick="delC('${k}','${x.id}')">حذف</button></td></tr>`).join('')}</table></div></div>`}
+function readCrud(k,p){const o={};SCH[k].f.forEach(([n,,t])=>{const v=$(p+n).value;o[n]=t=='num'?(v.trim()===''?'':num(v)):v.trim()});
+ if(!o.name)return alert('نام را وارد کنید.'),null;if(k=='foods'&&o.price<=0)return alert('قیمت معتبر وارد کنید.'),null;
+ if(k=='projects'&&!o.companyId)return alert('ابتدا شرکت تعریف کنید.'),null;
+ if(hasP(o.profit)&&(o.profit<0||o.profit>900))return alert('درصد سود معتبر نیست.'),null;return o}
+function saveC(k){const o=readCrud(k,k+'_');if(!o)return;D[k].push({id:uid(),...o});save();draw()}
+function editC(k,id){const ed=D[k].find(x=>x.id==id);if(!ed)return;
+ modal('ویرایش — '+SCH[k].t,crudFields(k,'m_',ed),'ذخیره تغییرات',()=>{const o=readCrud(k,'m_');if(!o)return false;Object.assign(ed,o);save();draw()})}
+function vProfit(){return`<div class="card"><h3>درصد سود هر پروژه / گمرک</h3><p class="note">هر پروژه می‌تواند درصد سود جداگانه داشته باشد. اولویت: سود پروژه ← سود اختصاصی شرکت ← درصد پیش‌فرض. اگر خانه‌ی پروژه خالی بماند، از سود شرکت یا پیش‌فرض استفاده می‌شود. تغییر درصد روی فاکتورهای قبلاً صادرشده اثری ندارد.</p>
+ <div class="tw"><table><tr><th>پروژه / گمرک</th><th>شرکت خریدار</th><th>سود این پروژه (٪)</th><th>سود شرکت (٪)</th><th>پیش‌فرض (٪)</th><th>درصد اعمال‌شده</th></tr>
+ ${D.projects.map(p=>{const co=D.companies.find(c=>c.id==p.companyId)||{};return`<tr><td>${esc(p.name)}</td><td>${esc(co.name||'—')}</td><td><input id="pp_${p.id}" inputmode="decimal" style="width:90px" placeholder="—" value="${hasP(p.profit)?fd(p.profit):''}"></td><td>${hasP(co.profit)?fd(co.profit)+'٪':'—'}</td><td>${fd(D.s.profit)}٪</td><td><b>${fd(profitOf(p))}٪</b></td></tr>`}).join('')||'<tr><td colspan="6">ابتدا پروژه تعریف کنید.</td></tr>'}</table></div>
+ <div class="row"><button class="btn" onclick="saveProjProfit()">ذخیره سود پروژه‌ها</button></div><div style="margin-top:12px">${xlBar('projects')}</div></div>`}
+function saveProjProfit(){const v={};for(const p of D.projects){const t=$('pp_'+p.id).value.trim();const n=t===''?'':num(t);if(n!==''&&(n<0||n>900))return alert('درصد سود «'+p.name+'» معتبر نیست.');v[p.id]=n}
+ D.projects.forEach(p=>p.profit=v[p.id]);save();draw();setTimeout(()=>alert('سود پروژه‌ها ذخیره شد.'),50)}
 function delC(k,id){if(confirm('حذف شود؟')){D[k]=D[k].filter(x=>x.id!=id);save();draw()}}
-function vMg(){const t=ui.tab.mg;let h=tabs('mg',[['dash','داشبورد مدیریتی'],['accounts','مشاهده تمام حساب‌ها'],['setup','تنظیمات (شرکت/پروژه/رستوران)'],['params','ورود اطلاعات سود'],['menu','منوی غذا و قیمت']]);
+function vMg(){const t=ui.tab.mg;let h=tabs('mg',[['dash','داشبورد مدیریتی'],['accounts','مشاهده تمام حساب‌ها'],['setup','تنظیمات (شرکت/پروژه/رستوران)'],['params','ورود اطلاعات سود'],['menu','منوی غذا و قیمت'],['users','کاربران']]);
  if(t=='dash')return h+vDash();if(t=='accounts')return h+vAccounts();
- if(t=='setup')return h+vCrud('companies')+vCrud('projects')+vCrud('restaurants');if(t=='menu')return h+vCrud('foods');
- const s=D.s;return h+`<div class="card"><h3>پارامترهای محاسبه</h3><div class="grid">
+ if(t=='setup')return h+vCrud('companies')+vCrud('projects')+vCrud('restaurants');if(t=='menu')return h+vCrud('foods');if(t=='users')return h+vUsers();
+ const s=D.s;return h+vProfit()+`<div class="card"><h3>پارامترهای محاسبه</h3><div class="grid">
  <label>درصد سود پیش‌فرض<input id="s_profit" inputmode="numeric" value="${fd(s.profit)}"></label>
  <label>روش محاسبه سود<select id="s_method"><option value="markup" ${s.method=='markup'?'selected':''}>سود روی بهای خرید (خرید × (۱+٪))</option><option value="margin" ${s.method=='margin'?'selected':''}>سود روی فروش (خرید ÷ (۱−٪))</option></select></label>
  <label>درصد ارزش افزوده<input id="s_vat" inputmode="numeric" value="${fd(s.vat)}"></label>
@@ -247,15 +435,15 @@ function vAc(){const t=ui.tab.ac;const h=tabs('ac',[['inv','صدور فاکتو�
  if(t=='acc')return h+vAccounts();if(t=='pay')return h+vPay();if(ui.inv)return h+vInv(D.invoices.find(i=>i.id==ui.inv));
  const pend=batches().filter(b=>b.sent&&!b.inv);
  return h+`<div class="card"><h3>بازه‌های تأییدشده بهره‌برداری (منتظر فاکتور)</h3><div class="tw"><table><tr><th>پروژه / گمرک</th><th>شرکت خریدار</th><th>بازه</th><th>جمع پرس خرید</th><th>جمع مبلغ خرید</th><th>درصد سود</th><th>هدف فروش (بدون ارزش افزوده)</th><th></th></tr>
- ${pend.map(b=>{const pj=D.projects.find(p=>p.id==b.projectId)||{},co=D.companies.find(c=>c.id==pj.companyId)||{},pc=+co.profit||D.s.profit;
+ ${pend.map(b=>{const pj=D.projects.find(p=>p.id==b.projectId)||{},co=D.companies.find(c=>c.id==pj.companyId)||{},pc=profitOf(pj);
  return`<tr><td>${pj.name}</td><td>${co.name||'—'}</td><td>${perLabel(b.pk)}</td><td>${fa(b.cnt)}</td><td>${fa(b.amt)}</td><td>${fd(pc)}٪</td><td>${fa(target(b.amt,pc))}</td><td><button class="btn sm" onclick="genInv('${b.key}')">محاسبه و صدور فاکتور</button> <button class="btn s sm" onclick="unsend('${b.key}')">بازگشت به بهره‌برداری</button></td></tr>`}).join('')||'<tr><td colspan="8">موردی نیست.</td></tr>'}</table></div></div>
- <div class="card"><h3>فاکتورهای فروش</h3><div class="tw"><table><tr><th>شماره</th><th>تاریخ</th><th>خریدار</th><th>پروژه</th><th>بازه</th><th>جمع با ارزش افزوده</th><th>وضعیت</th><th></th></tr>
+ <div class="card"><h3>فاکتورهای فروش</h3><div class="row xlb noprint"><button type="button" class="btn s sm" onclick="xlInvoices()">⬇ خروجی اکسل فاکتورها</button><button type="button" class="btn s sm" onclick="apiHelp('invoices')">{ } API</button></div><div class="tw"><table><tr><th>شماره</th><th>تاریخ</th><th>خریدار</th><th>پروژه</th><th>بازه</th><th>جمع با ارزش افزوده</th><th>وضعیت</th><th></th></tr>
  ${D.invoices.map(i=>`<tr><td>${fd(i.no)}</td><td>${fd(i.date)}</td><td>${nm('companies',i.companyId)}</td><td>${nm('projects',i.projectId)}</td><td>${perLabel(i.pk)}</td><td>${fa(invTot(i).total)}</td><td>${i.status=='approved'?'<span class="tag ok">تأیید شده</span>':'<span class="tag w">پیش‌نویس</span>'}</td><td><button class="btn s sm" onclick="ui.inv='${i.id}';draw()">باز کردن</button></td></tr>`).join('')||'<tr><td colspan="8">فاکتوری صادر نشده است.</td></tr>'}</table></div></div>`}
 function unsend(k){batches().find(b=>b.key==k).es.forEach(e=>e.sent=false);save();draw()}
 const gi=()=>D.invoices.find(i=>i.id==ui.inv);
 function vInv(i){const T=invTot(i),dis=i.status=='approved'?'disabled':'',diff=i.T-T.sale,pj=D.projects.find(p=>p.id==i.projectId)||{},co=D.companies.find(c=>c.id==i.companyId)||{},s=D.s;
  const ed=`<div class="card noprint"><div class="row" style="margin:0 0 10px"><button class="btn s" onclick="ui.inv=null;draw()">← بازگشت</button><h3 style="margin:0">فاکتور شماره ${fd(i.no)} — ${pj.name} — ${perLabel(i.pk)} ${i.status=='approved'?'<span class="tag ok">تأیید شده</span>':'<span class="tag w">پیش‌نویس</span>'}</h3></div>
- <div class="grid"><label>تاریخ فاکتور<input ${dis} value="${q(fd(i.date))}" onchange="gi().date=normDate(this.value)||gi().date;save();draw()"></label>
+ <div class="grid"><label>تاریخ فاکتور${dfield('i_date',i.date,`${dis} onchange="gi().date=normDate(this.value)||gi().date;save();draw()"`)}</label>
  <label>هزینه خرید بازه<input disabled value="${fa(i.cost)}"></label><label>درصد سود اعمال‌شده<input disabled value="${fd(i.pct)}٪"></label><label>هدف فروش (بدون ارزش افزوده)<input disabled value="${fa(i.T)}"></label></div>
  <label style="margin-top:10px">توضیحات فاکتور<textarea ${dis} rows="2" onchange="gi().desc=this.value;save()">${i.desc}</textarea></label>
  <div class="tw" style="margin-top:12px"><table><tr><th>ردیف</th><th>تاریخ</th><th>تعداد خرید</th><th>هزینه خرید</th><th>نوع غذا</th><th>قیمت فروش هر پرس</th><th>تعداد فروش</th><th>جمع فروش</th></tr>
@@ -277,9 +465,9 @@ function appr(a){gi().status=a?'approved':'draft';save();draw()}
 function delInv(){if(!confirm('فاکتور حذف و بازه به وضعیت «منتظر فاکتور» برگردد؟'))return;const i=gi();D.entries.forEach(e=>{if(e.invId==i.id)delete e.invId});D.invoices=D.invoices.filter(x=>x!=i);ui.inv=null;save();draw()}
 function vPay(){const{C,R}=parties(),p=ui.pay;let h='';
  if(p){const nmn=nm(p.kind=='in'?'companies':'restaurants',p.id),x=(p.kind=='in'?C:R).find(y=>y.id==p.id);
-  h+=`<div class="card"><h3>${p.kind=='in'?'ثبت دریافت از':'ثبت پرداخت به'} «${nmn}»</h3><div class="grid"><label>تاریخ<input id="p_date" value="${fd(today())}"></label><label>مبلغ (ریال)<input id="p_amt" inputmode="numeric" value="${fd(Math.max(0,x.bal))}"></label><label>توضیح (شماره چک/فیش ...)<input id="p_note"></label></div><div class="row"><button class="btn" onclick="savePay()">ثبت</button><button class="btn s" onclick="ui.pay=null;draw()">انصراف</button></div></div>`}
+  h+=`<div class="card"><h3>${p.kind=='in'?'ثبت دریافت از':'ثبت پرداخت به'} «${nmn}»</h3><div class="grid"><label>تاریخ${dfield('p_date',today())}</label><label>مبلغ (ریال)<input id="p_amt" inputmode="numeric" value="${fd(Math.max(0,x.bal))}"></label><label>توضیح (شماره چک/فیش ...)<input id="p_note"></label></div><div class="row"><button class="btn" onclick="savePay()">ثبت</button><button class="btn s" onclick="ui.pay=null;draw()">انصراف</button></div></div>`}
  const tb=(a,t,k)=>`<div class="card"><h3>${t}</h3><div class="tw"><table><tr><th>${k=='in'?'شرکت':'رستوران'}</th><th>${k=='in'?'جمع فاکتور':'جمع خرید'}</th><th>${k=='in'?'دریافت‌شده':'پرداخت‌شده'}</th><th>${k=='in'?'مانده طلب ما':'مانده بدهی ما'}</th><th></th></tr>${a.map(x=>`<tr><td>${x.name}</td><td>${fa(x.due)}</td><td>${fa(x.paid)}</td><td><b class="${x.bal>0?(k=='in'?'ok':'bad'):''}">${fa(x.bal)}</b></td><td><button class="btn sm" onclick="ui.pay={kind:'${k}',id:'${x.id}'};draw()">${k=='in'?'ثبت دریافت':'ثبت پرداخت'}</button></td></tr>`).join('')}</table></div></div>`;
- return h+tb(C,'دریافت: شرکت‌هایی که به ما بدهکارند','in')+tb(R,'پرداخت: رستوران‌هایی که باید به آن‌ها پرداخت کنیم','out')+`<div class="card"><h3>تاریخچه دریافت و پرداخت</h3><div class="tw"><table><tr><th>تاریخ</th><th>نوع</th><th>طرف حساب</th><th>مبلغ</th><th>توضیح</th><th></th></tr>${D.payments.slice().reverse().map(x=>`<tr><td>${fd(x.date)}</td><td>${x.kind=='in'?'دریافت':'پرداخت'}</td><td>${nm(x.kind=='in'?'companies':'restaurants',x.pid)}</td><td>${fa(x.amount)}</td><td>${x.note||''}</td><td><button class="btn d sm" onclick="D.payments=D.payments.filter(y=>y.id!='${x.id}');save();draw()">حذف</button></td></tr>`).join('')}</table></div></div>`}
+ return h+tb(C,'دریافت: شرکت‌هایی که به ما بدهکارند','in')+tb(R,'پرداخت: رستوران‌هایی که باید به آن‌ها پرداخت کنیم','out')+`<div class="card"><h3>تاریخچه دریافت و پرداخت</h3>${xlBar('payments')}<div class="tw"><table><tr><th>تاریخ</th><th>نوع</th><th>طرف حساب</th><th>مبلغ</th><th>توضیح</th><th></th></tr>${D.payments.slice().reverse().map(x=>`<tr><td>${fd(x.date)}</td><td>${x.kind=='in'?'دریافت':'پرداخت'}</td><td>${nm(x.kind=='in'?'companies':'restaurants',x.pid)}</td><td>${fa(x.amount)}</td><td>${x.note||''}</td><td><button class="btn d sm" onclick="D.payments=D.payments.filter(y=>y.id!='${x.id}');save();draw()">حذف</button></td></tr>`).join('')}</table></div></div>`}
 function savePay(){const d=normDate($('p_date').value),a=num($('p_amt').value);if(!d||a<=0)return alert('تاریخ و مبلغ را درست وارد کنید.');
  D.payments.push({id:uid(),kind:ui.pay.kind,pid:ui.pay.id,date:d,amount:a,note:$('p_note').value});ui.pay=null;save();draw()}
 boot();
