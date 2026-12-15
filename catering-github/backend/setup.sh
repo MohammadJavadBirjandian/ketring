@@ -5,6 +5,7 @@
 #  پیش‌نیاز: php >= 8.4 ، composer ، git
 # =====================================================================
 set -euo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 APP_DIR="${1:-catering-backend}"
 if [ ! -f artisan ]; then
@@ -295,6 +296,12 @@ class Food extends Model
 {
     protected $guarded = [];
     protected $casts = ['active' => 'boolean'];
+
+    /** «food» در لاراول اسم غیرقابل‌شمارش است؛ جدول واقعی foods است. */
+    public function getTable(): string
+    {
+        return 'foods';
+    }
 }
 PHP
 
@@ -536,17 +543,44 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    /** نام کاربری همان ستون email است و می‌تواند هر متنی (مثلاً admin) باشد. */
     public function login(Request $r)
     {
-        $d = $r->validate(['email' => 'required|email', 'password' => 'required|string']);
-        $u = User::where('email', $d['email'])->first();
+        $d = $r->validate(['email' => 'required|string|max:255', 'password' => 'required|string']);
+        $u = User::where('email', trim($d['email']))->first();
         if (! $u || ! Hash::check($d['password'], $u->password)) {
-            return response()->json(['message' => 'ایمیل یا رمز عبور نادرست است.'], 401);
+            return response()->json(['message' => 'نام کاربری یا رمز عبور نادرست است.'], 401);
         }
         return ['token' => $u->createToken('web')->plainTextToken, 'user' => $u->only('id', 'name', 'email', 'role')];
     }
 
     public function me(Request $r) { return $r->user()->only('id', 'name', 'email', 'role'); }
+
+    /** تغییر نام کاربری و/یا رمز عبور توسط خود کاربر (با تأیید رمز فعلی) */
+    public function credentials(Request $r)
+    {
+        $u = $r->user();
+        $d = $r->validate([
+            'current_password' => 'required|string',
+            'username' => 'nullable|string|min:3|max:255|unique:users,email,'.$u->id,
+            'password' => 'nullable|string|min:8|confirmed',
+        ]);
+        if (! Hash::check($d['current_password'], $u->password)) {
+            return response()->json(['message' => 'رمز عبور فعلی نادرست است.', 'errors' => ['current_password' => ['رمز عبور فعلی نادرست است.']]], 422);
+        }
+        $username = trim((string) ($d['username'] ?? ''));
+        if ($username === '' && empty($d['password'])) {
+            return response()->json(['message' => 'تغییری ارسال نشده است.'], 422);
+        }
+        if ($username !== '') { $u->email = $username; }
+        if (! empty($d['password'])) {
+            $u->password = $d['password'];
+            $cur = $u->currentAccessToken()?->id;
+            $u->tokens()->when($cur, fn ($q) => $q->where('id', '!=', $cur))->delete();
+        }
+        $u->save();
+        return $u->only('id', 'name', 'email', 'role');
+    }
 
     public function logout(Request $r)
     {
@@ -679,10 +713,31 @@ class UserController extends Controller
     public function store(Request $r)
     {
         $d = $r->validate([
-            'name' => 'required|string|max:255', 'email' => 'required|email|unique:users',
+            'name' => 'required|string|max:255', 'email' => 'required|string|min:3|max:255|unique:users',
             'password' => 'required|string|min:8', 'role' => 'required|in:admin,accounting,operator',
         ]);
         return response()->json(User::create($d)->only('id', 'name', 'email', 'role'), 201);
+    }
+
+    /** مدیر: تغییر نام، نام کاربری، نقش یا رمز هر کاربر */
+    public function update(Request $r, User $user)
+    {
+        $d = $r->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|string|min:3|max:255|unique:users,email,'.$user->id,
+            'password' => 'nullable|string|min:8',
+            'role' => 'sometimes|required|in:admin,accounting,operator',
+        ]);
+        if (isset($d['role']) && $d['role'] !== 'admin' && $user->id === $r->user()->id) {
+            return response()->json(['message' => 'نقش مدیر حساب خودتان را نمی‌توانید تغییر دهید.'], 422);
+        }
+        if (empty($d['password'])) { unset($d['password']); }
+        $user->update($d);
+        if (isset($d['password'])) {
+            $cur = $user->id === $r->user()->id ? $r->user()->currentAccessToken()?->id : null;
+            $user->tokens()->when($cur, fn ($q) => $q->where('id', '!=', $cur))->delete();
+        }
+        return $user->only('id', 'name', 'email', 'role');
     }
 
     public function destroy(Request $r, User $user)
@@ -1086,6 +1141,252 @@ class ReportController extends Controller
 }
 PHP
 
+cat > app/Http/Controllers/Api/ImportExportController.php <<'PHP'
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use App\Services\InvoiceService as S;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * ورود و خروجی اطلاعات با API (JSON / CSV).
+ * داده‌ها همان بلوک «catering_db» هستند که رابط کاربری نیز با آن کار می‌کند.
+ */
+class ImportExportController extends Controller
+{
+    /** هر منبع را کدام نقش‌ها (غیر از admin) می‌توانند بخوانند */
+    private const READ = [
+        'entries' => ['operator', 'accounting'], 'payments' => ['accounting'], 'invoices' => ['accounting'],
+        'companies' => [], 'projects' => [], 'restaurants' => [], 'foods' => [],
+    ];
+
+    /** هر منبع را کدام نقش‌ها (غیر از admin) می‌توانند وارد کنند */
+    private const WRITE = [
+        'entries' => ['operator'], 'payments' => ['accounting'],
+        'companies' => [], 'projects' => [], 'restaurants' => [], 'foods' => [],
+    ];
+
+    private function allow(Request $r, string $res, array $map): void
+    {
+        abort_unless(array_key_exists($res, $map), 404, 'منبع نامعتبر است.');
+        $role = $r->user()->role;
+        abort_unless($role === 'admin' || in_array($role, $map[$res], true), 403, 'دسترسی به این بخش مجاز نیست.');
+    }
+
+    private static function key(?string $s): string
+    {
+        $s = strtr(trim((string) $s), ['ي' => 'ی', 'ك' => 'ک']);
+        return S::digits((string) preg_replace('/[\s\x{200c}]+/u', ' ', $s));
+    }
+
+    private static function find(array $list, mixed $name): ?array
+    {
+        $k = self::key((string) $name);
+        foreach ($list as $x) {
+            if (self::key($x['name'] ?? '') === $k) {
+                return $x;
+            }
+        }
+        return null;
+    }
+
+    private static function int(mixed $v): int
+    {
+        return (int) round((float) preg_replace('/[^0-9.]/', '', S::digits((string) $v)));
+    }
+
+    /** درصد: '' = خالی ، false = نامعتبر ، وگرنه عدد */
+    private static function pct(mixed $v): float|string|false
+    {
+        $s = S::digits(str_replace(['٫', '%', '٪', ' '], ['.', '', '', ''], (string) $v));
+        if ($s === '') {
+            return '';
+        }
+        return (! is_numeric($s) || $s < 0 || $s > 900) ? false : (float) $s;
+    }
+
+    private static function per(string $date): string
+    {
+        [$y, $m, $d] = array_map('intval', explode('/', $date));
+        return $y.'/'.$m.'/'.($d <= 10 ? 1 : ($d <= 20 ? 2 : 3));
+    }
+
+    public function export(Request $r, string $res)
+    {
+        $this->allow($r, $res, self::READ);
+        $raw = Setting::map()['catering_db'] ?? null;
+        abort_if(! $raw, 409, 'هنوز داده‌ای ثبت نشده است؛ یک‌بار با حساب مدیر وارد برنامه شوید.');
+        $d = json_decode($raw, true);
+        $nm = fn (string $list, $id) => collect($d[$list] ?? [])->firstWhere('id', $id)['name'] ?? '';
+
+        $rows = collect(match ($res) {
+            'entries' => collect($d['entries'] ?? [])->map(fn ($e) => [
+                'date' => $e['date'], 'project' => $nm('projects', $e['projectId'] ?? null), 'restaurant' => $nm('restaurants', $e['restId'] ?? null),
+                'count' => (int) $e['count'], 'amount' => (int) $e['amount'],
+                'status' => ! empty($e['invId']) ? 'invoiced' : (! empty($e['sent']) ? 'sent' : 'draft'),
+            ])->all(),
+            'companies' => collect($d['companies'] ?? [])->map(fn ($c) => [
+                'name' => $c['name'], 'national_id' => $c['nid'] ?? '', 'economic_code' => $c['econ'] ?? '',
+                'address' => $c['addr'] ?? '', 'profit_percent' => ($c['profit'] ?? '') === '' ? null : (float) $c['profit'],
+            ])->all(),
+            'projects' => collect($d['projects'] ?? [])->map(fn ($p) => [
+                'name' => $p['name'], 'type' => $p['type'] ?? '', 'location' => $p['loc'] ?? '',
+                'company' => $nm('companies', $p['companyId'] ?? null), 'profit_percent' => ($p['profit'] ?? '') === '' ? null : (float) $p['profit'],
+            ])->all(),
+            'restaurants' => collect($d['restaurants'] ?? [])->map(fn ($x) => ['name' => $x['name'], 'phone' => $x['phone'] ?? ''])->all(),
+            'foods' => collect($d['foods'] ?? [])->map(fn ($x) => ['name' => $x['name'], 'price' => (int) $x['price']])->all(),
+            'payments' => collect($d['payments'] ?? [])->map(fn ($p) => [
+                'date' => $p['date'], 'kind' => $p['kind'], 'party' => $nm($p['kind'] === 'in' ? 'companies' : 'restaurants', $p['pid'] ?? null),
+                'amount' => (int) $p['amount'], 'note' => $p['note'] ?? '',
+            ])->all(),
+            'invoices' => collect($d['invoices'] ?? [])->map(function ($i) use ($d, $nm) {
+                $sale = (int) collect($i['rows'] ?? [])->sum(fn ($x) => $x['qty'] * $x['price']);
+                $vat = (int) round($sale * ($d['s']['vat'] ?? 10) / 100);
+                return [
+                    'number' => $i['no'] ?? null, 'date' => $i['date'] ?? null, 'company' => $nm('companies', $i['companyId'] ?? null),
+                    'project' => $nm('projects', $i['projectId'] ?? null), 'period' => $i['pk'] ?? null, 'profit_percent' => $i['pct'] ?? null,
+                    'cost_total' => (int) ($i['cost'] ?? 0), 'target_total' => (int) round($i['T'] ?? 0),
+                    'sale' => $sale, 'vat' => $vat, 'total' => $sale + $vat, 'status' => $i['status'] ?? null,
+                ];
+            })->all(),
+        });
+
+        if ($r->query('format') === 'csv') {
+            $f = fopen('php://temp', 'r+');
+            if ($rows->isNotEmpty()) {
+                fputcsv($f, array_keys($rows->first()), ',', '"', '');
+                foreach ($rows as $row) {
+                    fputcsv($f, array_values($row), ',', '"', '');
+                }
+            }
+            rewind($f);
+            $csv = "\xEF\xBB\xBF".stream_get_contents($f);
+            fclose($f);
+            return response($csv, 200, ['Content-Type' => 'text/csv; charset=UTF-8', 'Content-Disposition' => 'attachment; filename="'.$res.'.csv"']);
+        }
+        return ['count' => $rows->count(), 'data' => $rows->values()];
+    }
+
+    public function import(Request $r, string $res)
+    {
+        $this->allow($r, $res, self::WRITE);
+        $in = $r->validate(['rows' => 'required|array|min:1|max:5000', 'rows.*' => 'array', 'dry_run' => 'sometimes|boolean']);
+        $dry = $r->boolean('dry_run');
+
+        return DB::transaction(function () use ($res, $in, $dry) {
+            $row = DB::table('settings')->where('key', 'catering_db')->lockForUpdate()->first();
+            abort_if(! $row, 409, 'هنوز داده‌ای ثبت نشده است؛ یک‌بار با حساب مدیر وارد برنامه شوید.');
+            $d = json_decode($row->value, true);
+            [$added, $updated, $errors] = $this->apply($res, $d, $in['rows']);
+            if (! $dry && ($added || $updated)) {
+                Setting::put('catering_db', json_encode($d, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+            }
+            return ['dry_run' => $dry, 'added' => $added, 'updated' => $updated, 'errors' => $errors];
+        });
+    }
+
+    /** @return array{0:int,1:int,2:array} */
+    private function apply(string $res, array &$d, array $rows): array
+    {
+        $added = 0;
+        $updated = 0;
+        $errors = [];
+        $id = fn () => strtolower(Str::random(7));
+
+        foreach (array_values($rows) as $i => $x) {
+            $fail = function (string $m) use (&$errors, $i) {
+                $errors[] = ['row' => $i + 1, 'message' => $m];
+            };
+            $name = trim((string) ($x['name'] ?? ''));
+
+            switch ($res) {
+                case 'entries':
+                    $date = S::normDate((string) ($x['date'] ?? ''));
+                    if (! $date) { $fail('تاریخ شمسی معتبر نیست.'); break; }
+                    $pj = self::find($d['projects'] ?? [], $x['project'] ?? '');
+                    if (! $pj) { $fail('پروژه پیدا نشد.'); break; }
+                    $rs = self::find($d['restaurants'] ?? [], $x['restaurant'] ?? '');
+                    if (! $rs) { $fail('رستوران پیدا نشد.'); break; }
+                    $c = self::int($x['count'] ?? 0);
+                    $a = self::int($x['amount'] ?? 0);
+                    if ($c < 1 || $a < 1) { $fail('تعداد و مبلغ باید بزرگ‌تر از صفر باشد.'); break; }
+                    $k = $pj['id'].'|'.self::per($date);
+                    $locked = collect($d['entries'] ?? [])->contains(
+                        fn ($e) => ! empty($e['invId']) && ($e['projectId'] ?? '').'|'.self::per($e['date']) === $k
+                    );
+                    if ($locked) { $fail('این بازه قبلاً فاکتور شده است.'); break; }
+                    $d['entries'][] = ['id' => $id(), 'date' => $date, 'projectId' => $pj['id'], 'restId' => $rs['id'], 'count' => $c, 'amount' => $a];
+                    $added++;
+                    break;
+
+                case 'payments':
+                    $date = S::normDate((string) ($x['date'] ?? ''));
+                    if (! $date) { $fail('تاریخ شمسی معتبر نیست.'); break; }
+                    $t = trim((string) ($x['kind'] ?? ''));
+                    $kind = in_array($t, ['in', 'دریافت'], true) ? 'in' : (in_array($t, ['out', 'پرداخت'], true) ? 'out' : null);
+                    if (! $kind) { $fail('kind باید in (دریافت) یا out (پرداخت) باشد.'); break; }
+                    $pt = self::find($d[$kind === 'in' ? 'companies' : 'restaurants'] ?? [], $x['party'] ?? '');
+                    if (! $pt) { $fail('طرف حساب پیدا نشد.'); break; }
+                    $a = self::int($x['amount'] ?? 0);
+                    if ($a < 1) { $fail('مبلغ معتبر نیست.'); break; }
+                    $d['payments'][] = ['id' => $id(), 'kind' => $kind, 'pid' => $pt['id'], 'date' => $date, 'amount' => $a, 'note' => trim((string) ($x['note'] ?? ''))];
+                    $added++;
+                    break;
+
+                default: // companies | projects | restaurants | foods  → افزودن یا به‌روزرسانی بر اساس نام
+                    if ($name === '') { $fail('نام الزامی است.'); break; }
+                    $list = $d[$res] ?? [];
+                    $idx = null;
+                    foreach ($list as $j => $e) {
+                        if (self::key($e['name'] ?? '') === self::key($name)) { $idx = $j; break; }
+                    }
+                    $p = self::pct($x['profit_percent'] ?? '');
+                    if ($p === false) { $fail('profit_percent نامعتبر است.'); break; }
+
+                    if ($res === 'companies') {
+                        $rec = ['name' => $name, 'nid' => trim((string) ($x['national_id'] ?? '')), 'econ' => trim((string) ($x['economic_code'] ?? '')),
+                            'addr' => trim((string) ($x['address'] ?? '')), 'profit' => $p];
+                    } elseif ($res === 'projects') {
+                        $co = null;
+                        if (trim((string) ($x['company'] ?? '')) !== '') {
+                            $co = self::find($d['companies'] ?? [], $x['company']);
+                            if (! $co) { $fail('شرکت خریدار پیدا نشد.'); break; }
+                        } elseif ($idx === null) {
+                            $fail('برای پروژه‌ی جدید، company الزامی است.'); break;
+                        }
+                        $t = trim((string) ($x['type'] ?? ''));
+                        $rec = ['name' => $name, 'type' => $t === '' ? ($idx === null ? 'پروژه' : '') : (in_array($t, ['گمرک', 'customs'], true) ? 'گمرک' : 'پروژه'),
+                            'loc' => trim((string) ($x['location'] ?? '')), 'companyId' => $co['id'] ?? '', 'profit' => $p];
+                    } elseif ($res === 'restaurants') {
+                        $rec = ['name' => $name, 'phone' => trim((string) ($x['phone'] ?? ''))];
+                    } else {
+                        $price = self::int($x['price'] ?? 0);
+                        if ($price < 1) { $fail('قیمت معتبر نیست.'); break; }
+                        $rec = ['name' => $name, 'price' => $price];
+                    }
+
+                    if ($idx === null) {
+                        $list[] = ['id' => $id()] + $rec;
+                        $added++;
+                    } else {
+                        foreach ($rec as $f => $v) {
+                            if ($v !== '' && $v !== null) { $list[$idx][$f] = $v; }
+                        }
+                        $updated++;
+                    }
+                    $d[$res] = $list;
+            }
+        }
+        return [$added, $updated, $errors];
+    }
+}
+PHP
+
 # ------------------------------------------------------------------- routes
 cat > routes/api.php <<'PHP'
 <?php
@@ -1093,6 +1394,7 @@ cat > routes/api.php <<'PHP'
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BatchController;
 use App\Http\Controllers\Api\EntryController;
+use App\Http\Controllers\Api\ImportExportController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\MasterController;
 use App\Http\Controllers\Api\PaymentController;
@@ -1104,7 +1406,12 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/state', [\App\Http\Controllers\Api\StateController::class, 'show']);
+    Route::put('/state', [\App\Http\Controllers\Api\StateController::class, 'update']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/me/credentials', [AuthController::class, 'credentials']);
+    Route::get('/export/{res}', [ImportExportController::class, 'export']);
+    Route::post('/import/{res}', [ImportExportController::class, 'import']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/lookups', [MasterController::class, 'lookups']);
     Route::get('/settings', [SettingController::class, 'show']);
@@ -1139,7 +1446,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/dashboard', [ReportController::class, 'dashboard']);
         Route::put('/settings', [SettingController::class, 'update']);
-        Route::apiResource('users', UserController::class)->only(['index', 'store', 'destroy']);
+        Route::apiResource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         $res = 'companies|projects|restaurants|foods';
         Route::get('/master/{res}', [MasterController::class, 'index'])->where('res', $res);
         Route::post('/master/{res}', [MasterController::class, 'store'])->where('res', $res);
@@ -1147,6 +1454,56 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/master/{res}/{id}', [MasterController::class, 'destroy'])->where('res', $res)->whereNumber('id');
     });
 });
+PHP
+
+# ---------------------------------------------------------- frontend state API
+cat > app/Http/Controllers/Api/StateController.php <<'PHP'
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Setting;
+use Illuminate\Http\Request;
+
+class StateController extends Controller
+{
+    public function show()
+    {
+        $raw = Setting::map()['catering_db'] ?? null;
+        return ['state' => $raw ? json_decode($raw, true) : null];
+    }
+
+    public function update(Request $request)
+    {
+        $data = $request->validate(['state' => 'required|array']);
+        $user = $request->user();
+        $raw = Setting::map()['catering_db'] ?? null;
+        $old = $raw ? json_decode($raw, true) : null;
+        $new = $data['state'];
+
+        // هر نقش فقط بخش‌های مربوط به کار خود را می‌تواند تغییر دهد.
+        $allowed = match ($user->role) {
+            'admin' => array_keys($new),
+            'accounting' => ['entries', 'invoices', 'payments', 'seq'],
+            'operator' => ['entries'],
+            default => [],
+        };
+        if ($old === null && $user->role !== 'admin') {
+            return response()->json(['message' => 'ابتدا مدیر سامانه باید داده اولیه را ایجاد کند.'], 403);
+        }
+        if ($old !== null) {
+            foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $key) {
+                if (! in_array($key, $allowed, true) && ($old[$key] ?? null) !== ($new[$key] ?? null)) {
+                    return response()->json(['message' => 'اجازه تغییر این بخش را ندارید.'], 403);
+                }
+            }
+        }
+
+        Setting::put('catering_db', json_encode($new, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        return ['ok' => true];
+    }
+}
 PHP
 
 # ------------------------------------------------------------------- seeder
@@ -1222,13 +1579,47 @@ php artisan serve        # http://127.0.0.1:8000/api
 
 admin به همه مسیرها دسترسی دارد. تاریخ‌ها شمسی و به شکل `1405/09/11` هستند (ارقام فارسی هم پذیرفته می‌شود). مبالغ به ریال.
 
+## ورود و خروجی اطلاعات (Excel / API)
+در رابط کاربری، کنار هر بخش دکمه‌های «ورود از اکسل» ، «خروجی اکسل» و «فایل نمونه» وجود دارد.
+برای API:
+```bash
+# خروجی JSON یا CSV (?format=csv)
+curl https://YOUR-APP/api/export/entries -H "Authorization: Bearer TOKEN" -H "Accept: application/json"
+# ورود (dry_run=true فقط اعتبارسنجی می‌کند)
+curl -X POST https://YOUR-APP/api/import/entries -H "Authorization: Bearer TOKEN" -H "Accept: application/json" -H "Content-Type: application/json" \
+  -d '{"rows":[{"date":"1405/09/11","project":"نام پروژه","restaurant":"نام رستوران","count":9,"amount":63000000}]}'
+```
+منابع خروجی: `entries companies projects restaurants foods payments invoices` — منابع ورودی: همه به‌جز `invoices`.
+شرکت/پروژه/رستوران/غذا بر اساس **نام** افزوده یا به‌روزرسانی می‌شوند؛ ثبت روزانه و دریافت/پرداخت همیشه ردیف جدید می‌سازند.
+`projects` فیلد `profit_percent` (درصد سود اختصاصی پروژه) را می‌پذیرد.
+
+## حساب کاربری
+`PUT /api/me/credentials {current_password, username?, password?, password_confirmation?}` — تغییر نام کاربری/رمز توسط خود کاربر.
+مدیر: `PUT /api/users/{id} {name?, email?, role?, password?}`. نام کاربری می‌تواند هر متنی باشد (فقط ایمیل نیست).
+
 ## منطق محاسبه (`app/Services/InvoiceService.php`)
 1. ردیف‌های هر پروژه در بازه‌های ۱ تا ۱۰ ، ۱۱ تا ۲۰ و ۲۱ تا آخر ماه تجمیع می‌شوند (`period_key`).
 2. پس از `batches/send` بازه برای حسابداری قفل می‌شود.
-3. هدف فروش = جمع خرید × (1+٪سود) (یا خرید ÷ (1−٪) در روش `margin`). سود اختصاصی شرکت بر سود پیش‌فرض اولویت دارد.
+3. هدف فروش = جمع خرید × (1+٪سود) (یا خرید ÷ (1−٪) در روش `margin`). اولویت درصد سود: سود اختصاصی پروژه ← سود اختصاصی شرکت ← درصد پیش‌فرض.
 4. برای هر ردیف یک غذای تصادفی از منو انتخاب می‌شود؛ قیمت ثابت می‌ماند و فقط تعداد پرس فروش (`sold`) تنظیم می‌شود.
 5. فاکتور پیش‌نویس قابل ویرایش است؛ با `approve` وارد حساب دریافتنی شرکت می‌شود.
 MD
+
+# ------------------------------------------------------------- frontend deploy
+mkdir -p public
+if [ -f "$REPO_ROOT/frontend/index.html" ]; then
+  cp "$REPO_ROOT/frontend/index.html" public/app.html
+else
+  echo "⚠️ فایل frontend/index.html پیدا نشد؛ آن را در public/app.html کپی کنید."
+fi
+cat > routes/web.php <<'PHP'
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => response()->file(public_path('app.html')));
+Route::get('/app', fn () => response()->file(public_path('app.html')));
+PHP
 
 php artisan migrate --seed --force
 echo
