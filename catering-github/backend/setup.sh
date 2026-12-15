@@ -5,7 +5,6 @@
 #  پیش‌نیاز: php >= 8.4 ، composer ، git
 # =====================================================================
 set -euo pipefail
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 APP_DIR="${1:-catering-backend}"
 if [ ! -f artisan ]; then
@@ -1105,8 +1104,6 @@ use Illuminate\Support\Facades\Route;
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/state', [\App\Http\Controllers\Api\StateController::class, 'show']);
-    Route::put('/state', [\App\Http\Controllers\Api\StateController::class, 'update']);
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/lookups', [MasterController::class, 'lookups']);
@@ -1150,56 +1147,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/master/{res}/{id}', [MasterController::class, 'destroy'])->where('res', $res)->whereNumber('id');
     });
 });
-PHP
-
-# ---------------------------------------------------------- frontend state API
-cat > app/Http/Controllers/Api/StateController.php <<'PHP'
-<?php
-
-namespace App\Http\Controllers\Api;
-
-use App\Http\Controllers\Controller;
-use App\Models\Setting;
-use Illuminate\Http\Request;
-
-class StateController extends Controller
-{
-    public function show()
-    {
-        $raw = Setting::map()['catering_db'] ?? null;
-        return ['state' => $raw ? json_decode($raw, true) : null];
-    }
-
-    public function update(Request $request)
-    {
-        $data = $request->validate(['state' => 'required|array']);
-        $user = $request->user();
-        $raw = Setting::map()['catering_db'] ?? null;
-        $old = $raw ? json_decode($raw, true) : null;
-        $new = $data['state'];
-
-        // هر نقش فقط بخش‌های مربوط به کار خود را می‌تواند تغییر دهد.
-        $allowed = match ($user->role) {
-            'admin' => array_keys($new),
-            'accounting' => ['entries', 'invoices', 'payments', 'seq'],
-            'operator' => ['entries'],
-            default => [],
-        };
-        if ($old === null && $user->role !== 'admin') {
-            return response()->json(['message' => 'ابتدا مدیر سامانه باید داده اولیه را ایجاد کند.'], 403);
-        }
-        if ($old !== null) {
-            foreach (array_unique(array_merge(array_keys($old), array_keys($new))) as $key) {
-                if (! in_array($key, $allowed, true) && ($old[$key] ?? null) !== ($new[$key] ?? null)) {
-                    return response()->json(['message' => 'اجازه تغییر این بخش را ندارید.'], 403);
-                }
-            }
-        }
-
-        Setting::put('catering_db', json_encode($new, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
-        return ['ok' => true];
-    }
-}
 PHP
 
 # ------------------------------------------------------------------- seeder
@@ -1282,22 +1229,6 @@ admin به همه مسیرها دسترسی دارد. تاریخ‌ها شمسی
 4. برای هر ردیف یک غذای تصادفی از منو انتخاب می‌شود؛ قیمت ثابت می‌ماند و فقط تعداد پرس فروش (`sold`) تنظیم می‌شود.
 5. فاکتور پیش‌نویس قابل ویرایش است؛ با `approve` وارد حساب دریافتنی شرکت می‌شود.
 MD
-
-# ------------------------------------------------------------- frontend deploy
-mkdir -p public
-if [ -f "$REPO_ROOT/frontend/index.html" ]; then
-  cp "$REPO_ROOT/frontend/index.html" public/app.html
-else
-  echo "⚠️ فایل frontend/index.html پیدا نشد؛ آن را در public/app.html کپی کنید."
-fi
-cat > routes/web.php <<'PHP'
-<?php
-
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', fn () => response()->file(public_path('app.html')));
-Route::get('/app', fn () => response()->file(public_path('app.html')));
-PHP
 
 php artisan migrate --seed --force
 echo
