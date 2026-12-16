@@ -1210,6 +1210,12 @@ class ImportExportController extends Controller
         return (! is_numeric($s) || $s < 0 || $s > 900) ? false : (float) $s;
     }
 
+    private static function meal(mixed $v): ?string
+    {
+        $t = trim((string) $v);
+        return in_array($t, ['lunch', 'ناهار'], true) ? 'lunch' : (in_array($t, ['dinner', 'شام'], true) ? 'dinner' : null);
+    }
+
     private static function per(string $date): string
     {
         [$y, $m, $d] = array_map('intval', explode('/', $date));
@@ -1226,8 +1232,10 @@ class ImportExportController extends Controller
 
         $rows = collect(match ($res) {
             'entries' => collect($d['entries'] ?? [])->map(fn ($e) => [
-                'date' => $e['date'], 'project' => $nm('projects', $e['projectId'] ?? null), 'restaurant' => $nm('restaurants', $e['restId'] ?? null),
-                'count' => (int) $e['count'], 'amount' => (int) $e['amount'],
+                'date' => $e['date'], 'meal' => ($e['meal'] ?? 'dinner') === 'lunch' ? 'lunch' : 'dinner',
+                'project' => $nm('projects', $e['projectId'] ?? null), 'restaurant' => $nm('restaurants', $e['restId'] ?? null),
+                'staff' => $e['staff'] ?? null, 'customs' => $e['customs'] ?? null, 'misc' => $e['misc'] ?? null, 'misc_names' => $e['miscNames'] ?? '',
+                'count' => (int) $e['count'], 'rate' => $e['rate'] ?? null, 'amount' => (int) $e['amount'],
                 'status' => ! empty($e['invId']) ? 'invoiced' : (! empty($e['sent']) ? 'sent' : 'draft'),
             ])->all(),
             'companies' => collect($d['companies'] ?? [])->map(fn ($c) => [
@@ -1239,7 +1247,7 @@ class ImportExportController extends Controller
                 'company' => $nm('companies', $p['companyId'] ?? null), 'profit_percent' => ($p['profit'] ?? '') === '' ? null : (float) $p['profit'],
             ])->all(),
             'restaurants' => collect($d['restaurants'] ?? [])->map(fn ($x) => ['name' => $x['name'], 'phone' => $x['phone'] ?? ''])->all(),
-            'foods' => collect($d['foods'] ?? [])->map(fn ($x) => ['name' => $x['name'], 'price' => (int) $x['price']])->all(),
+            'foods' => collect($d['foods'] ?? [])->map(fn ($x) => ['name' => $x['name'], 'price' => (int) $x['price'], 'code' => $x['code'] ?? ''])->all(),
             'payments' => collect($d['payments'] ?? [])->map(fn ($p) => [
                 'date' => $p['date'], 'kind' => $p['kind'], 'party' => $nm($p['kind'] === 'in' ? 'companies' : 'restaurants', $p['pid'] ?? null),
                 'amount' => (int) $p['amount'], 'note' => $p['note'] ?? '',
@@ -1248,7 +1256,7 @@ class ImportExportController extends Controller
                 $sale = (int) collect($i['rows'] ?? [])->sum(fn ($x) => $x['qty'] * $x['price']);
                 $vat = (int) round($sale * ($d['s']['vat'] ?? 10) / 100);
                 return [
-                    'number' => $i['no'] ?? null, 'date' => $i['date'] ?? null, 'company' => $nm('companies', $i['companyId'] ?? null),
+                    'number' => $i['no'] ?? null, 'date' => $i['date'] ?? null, 'meal' => ($i['meal'] ?? '') ?: null, 'company' => $nm('companies', $i['companyId'] ?? null),
                     'project' => $nm('projects', $i['projectId'] ?? null), 'period' => $i['pk'] ?? null, 'profit_percent' => $i['pct'] ?? null,
                     'cost_total' => (int) ($i['cost'] ?? 0), 'target_total' => (int) round($i['T'] ?? 0),
                     'sale' => $sale, 'vat' => $vat, 'total' => $sale + $vat, 'status' => $i['status'] ?? null,
@@ -1308,19 +1316,36 @@ class ImportExportController extends Controller
                 case 'entries':
                     $date = S::normDate((string) ($x['date'] ?? ''));
                     if (! $date) { $fail('تاریخ شمسی معتبر نیست.'); break; }
+                    $meal = self::meal($x['meal'] ?? '');
+                    if (! $meal) { $fail('meal باید lunch (ناهار) یا dinner (شام) باشد.'); break; }
                     $pj = self::find($d['projects'] ?? [], $x['project'] ?? '');
                     if (! $pj) { $fail('پروژه پیدا نشد.'); break; }
                     $rs = self::find($d['restaurants'] ?? [], $x['restaurant'] ?? '');
                     if (! $rs) { $fail('رستوران پیدا نشد.'); break; }
-                    $c = self::int($x['count'] ?? 0);
+                    $st = self::int($x['staff'] ?? 0);
+                    $cu = self::int($x['customs'] ?? 0);
+                    $mi = self::int($x['misc'] ?? 0);
+                    $c = $st + $cu + $mi;
+                    if ($c < 1) { $c = self::int($x['count'] ?? 0); $st = $c; }
+                    if ($c < 1) { $fail('تعداد پرسنل معتبر نیست.'); break; }
                     $a = self::int($x['amount'] ?? 0);
-                    if ($c < 1 || $a < 1) { $fail('تعداد و مبلغ باید بزرگ‌تر از صفر باشد.'); break; }
-                    $k = $pj['id'].'|'.self::per($date);
+                    $rt = self::int($x['rate'] ?? 0);
+                    if ($a < 1 && $rt > 0) { $a = $c * $rt; }
+                    if ($a < 1) { $fail('مبلغ یا نرخ معتبر نیست.'); break; }
+                    if ($rt < 1) { $rt = (int) round($a / $c); }
+                    $k = $pj['id'].'|'.self::per($date).'|'.$meal;
                     $locked = collect($d['entries'] ?? [])->contains(
-                        fn ($e) => ! empty($e['invId']) && ($e['projectId'] ?? '').'|'.self::per($e['date']) === $k
+                        fn ($e) => ! empty($e['invId']) && ($e['projectId'] ?? '').'|'.self::per($e['date']).'|'.(($e['meal'] ?? 'dinner') === 'lunch' ? 'lunch' : 'dinner') === $k
                     );
-                    if ($locked) { $fail('این بازه قبلاً فاکتور شده است.'); break; }
-                    $d['entries'][] = ['id' => $id(), 'date' => $date, 'projectId' => $pj['id'], 'restId' => $rs['id'], 'count' => $c, 'amount' => $a];
+                    if ($locked) { $fail('این بازه (برای همین وعده) قبلاً فاکتور شده است.'); break; }
+                    $dup = collect($d['entries'] ?? [])->contains(
+                        fn ($e) => $e['date'] === $date && ($e['projectId'] ?? '') === $pj['id'] && (($e['meal'] ?? 'dinner') === 'lunch' ? 'lunch' : 'dinner') === $meal
+                            && (int) $e['count'] === $c && (int) $e['amount'] === $a
+                    );
+                    if ($dup) { $fail('ردیف تکراری (همین تاریخ، وعده، پروژه، تعداد و مبلغ).'); break; }
+                    $d['entries'][] = ['id' => $id(), 'date' => $date, 'meal' => $meal, 'projectId' => $pj['id'], 'restId' => $rs['id'],
+                        'staff' => $st, 'customs' => $cu, 'misc' => $mi, 'miscNames' => trim((string) ($x['misc_names'] ?? '')),
+                        'count' => $c, 'rate' => $rt, 'amount' => $a];
                     $added++;
                     break;
 
@@ -1367,7 +1392,7 @@ class ImportExportController extends Controller
                     } else {
                         $price = self::int($x['price'] ?? 0);
                         if ($price < 1) { $fail('قیمت معتبر نیست.'); break; }
-                        $rec = ['name' => $name, 'price' => $price];
+                        $rec = ['name' => $name, 'price' => $price, 'code' => trim((string) ($x['code'] ?? ''))];
                     }
 
                     if ($idx === null) {
