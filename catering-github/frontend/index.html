@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>سامانه تجمیع و فاکتور کترینگ</title>
+<title>سامانه جامع رستوران‌ها</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
 <script>/* SheetJS xlsx 0.18.5 (Apache-2.0) — محلی تا بدون اینترنت خارجی کار کند */
 /*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */
@@ -73,8 +73,8 @@ td input,td select{margin:0;min-width:70px}
 #loginBox{max-width:420px;margin:9vh auto;background:#fff;border:1px solid var(--b);border-radius:16px;padding:24px;box-shadow:0 10px 35px #152b4512}
 #loginBox h2{margin-top:0;color:var(--p)}#loginBox .btn{width:100%;margin-top:12px}
 #authStatus{font-size:12px;color:var(--m);margin-top:10px}
-.dpw{display:block;position:relative}.dpw input{padding-left:38px}
-.dpi{position:absolute;left:5px;top:calc(50% + 2px);transform:translateY(-50%);border:0;background:transparent;color:var(--p);cursor:pointer;padding:4px;border-radius:6px;display:flex}
+.grid{align-items:end}.dpw{display:block;position:relative;margin-top:3px}.dpw input{margin-top:0;padding-left:38px}
+.dpi{position:absolute;left:5px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--p);cursor:pointer;padding:4px;border-radius:6px;display:flex}
 .dpi:hover{background:#e8edf5}
 #dpPop{position:fixed;z-index:10000;width:262px;background:#fff;border:1px solid var(--b);border-radius:12px;box-shadow:0 12px 35px #152b4533;padding:10px;font-size:13px;color:var(--t)}
 #dpPop .dph{display:flex;gap:4px;align-items:center;margin-bottom:8px}
@@ -91,6 +91,23 @@ td input,td select{margin:0;min-width:70px}
 .mh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--b)}.mh h3{margin:0;font-size:15px}
 .mb{padding:16px;overflow:auto}.mf{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--b);justify-content:flex-start}
 body.pm>#app{display:none!important}body.pm .ovl{position:static;background:none;padding:0;display:block;overflow:visible}body.pm .mbox{box-shadow:none;max-height:none;width:100%}body.pm .mh,body.pm .mf{display:none}body.pm .mb{overflow:visible;padding:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+button.tile{font:inherit;color:inherit;text-align:right;cursor:pointer;background:var(--c);border:1px solid var(--b);border-inline-start:4px solid var(--p);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:3px;min-width:0;transition:.15s}
+button.tile:hover{box-shadow:0 6px 16px #1a2b4a1f;transform:translateY(-1px)}
+button.tile.ok{border-inline-start-color:var(--ok)}button.tile.bad{border-inline-start-color:var(--bad)}button.tile.warn{border-inline-start-color:var(--w)}
+.tile .ti{font-size:20px}.tile .tl{font-size:12px;color:var(--m)}.tile .tv{font-size:clamp(16px,5vw,22px);font-weight:700;overflow-wrap:anywhere}.tile .ts{font-size:11px;color:var(--m);overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.chip{font:inherit;font-size:12px;cursor:pointer;background:var(--c);border:1px solid var(--b);border-radius:20px;padding:6px 12px;color:var(--t)}.chip:hover{background:#e8edf5}
+.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.dg .card{margin:0;min-width:0}.dg .wide{grid-column:1/-1}
+.cl{cursor:pointer}.cl:hover{opacity:.82}svg.ch{width:100%;height:auto;display:block}.ax{font-size:9px;fill:#6b7586}
+.lgd{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--m);margin-top:6px}.lgd i,.lg i,.mls i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px}
+.dn{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}.donut{width:150px;height:150px;flex:0 0 auto}.dc1{font-size:3.6px;font-weight:700;fill:var(--t)}.dc2{font-size:2.4px;fill:#6b7586}
+.lg{list-style:none;margin:0;padding:0;flex:1 1 150px;min-width:0}.lg li{display:flex;align-items:center;gap:4px;padding:5px 0;font-size:13px;border-bottom:1px solid var(--b)}.lg li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb{display:grid;grid-template-columns:1fr auto;gap:4px 8px;padding:7px 0;border-bottom:1px solid var(--b)}.hb .hn{font-size:13px;min-width:0;overflow-wrap:anywhere}.hb .hv{font-size:13px;white-space:nowrap}.hbar{grid-column:1/-1;height:8px;background:#e6ebf3;border-radius:6px;overflow:hidden}.hbar i{display:block;height:100%;border-radius:6px}
+.stk{display:flex;height:22px;border-radius:8px;overflow:hidden;background:#e6ebf3}.stk i{display:block;height:100%}
+.mls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mls button{font:inherit;text-align:right;background:#f6f8fb;border:1px solid var(--b);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:2px;color:var(--t)}.mls b{font-size:15px}.mls span{font-size:12px;color:var(--m)}
+.act{list-style:none;margin:0;padding:0}.act li{display:grid;grid-template-columns:22px auto 1fr;gap:6px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--b);font-size:13px}.act .ax2{color:var(--m);font-size:12px;white-space:nowrap}.act .ax3{min-width:0;overflow-wrap:anywhere}
+a.cl{color:var(--p);text-decoration:underline}
 .xlb{margin:0 0 10px}.btn.fbtn{display:inline-block;margin:0}
 .errl{max-height:200px;overflow:auto;background:#fdf3f1;border:1px solid #f3c9c3;border-radius:8px;padding:8px;font-size:12px;color:var(--bad)}
 pre.code{direction:ltr;text-align:left;background:#0f1a2c;color:#d7e3f8;padding:10px;border-radius:8px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
@@ -243,11 +260,10 @@ function apiHelp(k){const X=XL[k]||{t:'فاکتورها'},base=location.origin+'
  modal('API — '+X.t,`<p class="note">ابتدا با نام کاربری و رمز خودتان توکن بگیرید، سپس در هدر <b>Authorization: Bearer</b> بفرستید.</p><pre class="code">${esc(`# دریافت توکن\ncurl -X POST ${base}/login \\\n  -H "Accept: application/json" -H "Content-Type: application/json" \\\n  -d '{"email":"USERNAME","password":"PASSWORD"}'\n\n# خروجی JSON  (برای CSV: ?format=csv)\ncurl ${base}/export/${k} \\\n  -H "Authorization: Bearer TOKEN" -H "Accept: application/json"${imp}`)}</pre>${XL[k]?`<p class="note">${X.note}</p>`:''}<p class="note">منابع قابل خروجی: entries, companies, projects, restaurants, foods, payments, invoices — منابع قابل ورود: entries, companies, projects, restaurants, foods, payments.</p>`,null)}
 
 const MOODIAN={"sheet": "الگو 1", "head": [["شماره فاکتور", "تاریخ", "نوع صورتحساب", "خریدار", "شماره اقتصادی خریدار", "روش پرداخت", "کد کالا", "شرح کالا/خدمت", "تعداد/مقدار", "واحد اندازه‌گیری", "مبلغ واحد", "تخفیف", "نرخ مالیات ارزش افزوده"], ["__number", "__date", "__type", "__buyer", "__buyerTin", "__settlement", "scode", "sstt", "am", "mu", "fee", "dis", "vra"], ["اجباری — ردیف‌های یک فاکتور همین شماره را تکرار می‌کنند. صفرهای ابتدایی لازم نیست: «۴۴۳» خودش «۰۰۰۰۰۰۰۴۴۳» می‌شود", "اجباری — شمسی، مثل ۱۴۰۵/۰۵/۲۷", "«نوع اول» یا «نوع دوم» — خالی یعنی نوع اول. نوع دوم خریدار نمی‌خواهد و همه‌اش نقدی است", "در نوع اول اجباری — نامِ طرفِ حساب، همان‌طور که در «اشخاص» ثبت شده. در نوع دوم خالی", "اختیاری — ولی وقتی دو خریدار نامِ شبیه هم دارند، همین ستون تعیین می‌کند کدام است", "نقدی یا نسیه — خالی یعنی نقدی", "اجباری — کدِ کالا در فهرستِ خودتان. کد یکتاست و کالا را قطعی می‌کند", "اجباری", "اجباری — تا ۶ رقم اعشار", "نامِ واحد، مثل «عدد» یا «کیلوگرم»", "اجباری — ریال", "اختیاری — ریال، برای همین ردیف", "درصد، مثل ۱۰"]], "widths": [17, 13, 17, 13, 25, 15, 13, 18, 16, 21, 14, 13, 27]};
-function moodianLines(i){const co=D.companies.find(c=>c.id==i.companyId)||{},agg={};
- i.rows.forEach(r=>{if(r.qty>0){const k=r.foodId+'|'+r.price;(agg[k]=agg[k]||{foodId:r.foodId,name:r.food,price:r.price,qty:0}).qty+=r.qty}});
- return Object.values(agg).map(a=>{const f=D.foods.find(x=>x.id==a.foodId)||{};return[i.no,fd(i.date),'نوع اول',co.name||'',String(co.econ||''),D.s.settle||'نقدی',String(f.code||D.s.gcode||''),a.name||f.name||'',a.qty,D.s.unit||'عدد',a.price,0,+D.s.vat]})}
+function moodianLines(i){const co=D.companies.find(c=>c.id==i.companyId)||{},t=invTot(i),code=String(D.s.gcode||(D.foods.find(f=>f.code)||{}).code||'');
+ return[[i.no,fd(i.date),'نوع اول',co.name||'',String(co.econ||''),D.s.settle||'نقدی',code,i.desc||('تهیه غذای '+mealFa(i.meal)),1,D.s.unit||'عدد',t.sale,0,+D.s.vat]]}
 function moodianSave(list,name){if(!xlOk())return;const rows=[];list.forEach(i=>rows.push(...moodianLines(i)));
- const miss=rows.filter(r=>!r[6]);if(miss.length&&!confirm('برای '+fa(miss.length)+' ردیف «کد کالا» تعریف نشده است (در سامانه اجباری است).\nکد را در «منوی غذا» یا «کد کالای پیش‌فرض» (ورود اطلاعات سود) وارد کنید.\nبا همین حال فایل ساخته شود؟'))return;
+ const miss=rows.filter(r=>!r[6]);if(miss.length&&!confirm('«کد کالا» تعریف نشده است (در سامانه اجباری است).\nآن را در تب «ورود اطلاعات سود» (کد کالا — سامانه مودیان) وارد کنید.\nبا همین حال فایل ساخته شود؟'))return;
  xlSave([[MOODIAN.sheet,[...MOODIAN.head,...rows],MOODIAN.widths]],name)}
 function xlMoodian(id){const i=D.invoices.find(x=>x.id==id);if(i)moodianSave([i],'moodian-invoice-'+i.no+'.xlsx')}
 function xlMoodianAll(){const a=D.invoices.filter(i=>i.status=='approved');if(!a.length)return alert('فاکتور تأییدشده‌ای وجود ندارد.');moodianSave(a,'moodian-invoices-'+today().replace(/\//g,'-')+'.xlsx')}
@@ -301,7 +317,7 @@ async function api(path, method='GET', body=null){
 }
 function loginView(){
  $('app').innerHTML=`<main id="loginBox" dir="rtl">
- <h2>🍽 ورود به سامانه کترینگ</h2>
+ <h2>🍽 ورود به سامانه جامع رستوران‌ها</h2>
  <p class="note">برای ورود، اطلاعات حساب کاربری تعریف‌شده در بک‌اند را وارد کنید.</p>
  <label>نام کاربری<input id="loginEmail" type="text" dir="ltr" value="admin@example.com" autocomplete="username"></label>
  <label style="margin-top:10px">رمز عبور<input id="loginPassword" type="password" autocomplete="current-password"></label>
@@ -381,7 +397,7 @@ function parties(){
 
 /* ---------- نمای کلی ---------- */
 function tabs(role,list){return`<div class="tabs noprint">${list.map(([id,l])=>`<button class="${ui.tab[role]==id?'on':''}" onclick="ui.tab['${role}']='${id}';ui.edit=null;ui.inv=null;ui.pay=null;draw();tabHook('${id}')">${l}</button>`).join('')}</div>`}
-function draw(){if(!AUTH){loginView();return}const R={op:['بهره‌برداری',vOp],mg:['مدیریت',vMg],ac:['حسابداری',vAc]};const role=AUTH.user?.role||'operator';const allowed=role==='admin'?['op','mg','ac']:role==='accounting'?['ac']:['op'];if(!allowed.includes(ui.role))ui.role=allowed[0];$('app').innerHTML=`<header class="noprint"><h1>🍽 سامانه تجمیع و فاکتور کترینگ</h1><div class="roles">${allowed.map(k=>`<button class="${ui.role==k?'on':''}" onclick="ui.role='${k}';ui.edit=null;ui.inv=null;draw()">${R[k][0]}</button>`).join('')}<button onclick="accountModal()">حساب کاربری</button><button onclick="logout()">خروج</button></div></header><main>${R[ui.role][1]()}</main>`}
+function draw(){if(!AUTH){loginView();return}const R={op:['بهره‌برداری',vOp],mg:['مدیریت',vMg],ac:['حسابداری',vAc]};const role=AUTH.user?.role||'operator';const allowed=role==='admin'?['op','mg','ac']:role==='accounting'?['ac']:['op'];if(!allowed.includes(ui.role))ui.role=allowed[0];$('app').innerHTML=`<header class="noprint"><h1>🍽 سامانه جامع رستوران‌ها</h1><div class="roles">${allowed.map(k=>`<button class="${ui.role==k?'on':''}" onclick="ui.role='${k}';ui.edit=null;ui.inv=null;draw()">${R[k][0]}</button>`).join('')}<button onclick="accountModal()">حساب کاربری</button><button onclick="logout()">خروج</button></div></header><main>${R[ui.role][1]()}</main>`}
 const opts=(arr,sel,lab=x=>x.name)=>arr.map(x=>`<option value="${x.id}" ${x.id==sel?'selected':''}>${lab(x)}</option>`).join('');
 const stat=b=>b.inv?'<span class="tag ok">فاکتور شده</span>':b.sent?'<span class="tag w">در حسابداری</span>':'<span class="tag">پیش‌نویس</span>';
 
@@ -406,13 +422,13 @@ function entryForm(p,ed,withCopy){const pl=x=>`${x.name} (${x.type} - ${x.loc})`
  const legacy=ed.staff==null&&ed.customs==null&&ed.misc==null,st=legacy?ed.count:ed.staff,v=x=>x?q(fd(x)):'';
  const inp=(n,l,val,ro)=>`<label>${l}<input id="${p}${n}" inputmode="decimal" value="${val}" ${ro?'readonly style="background:#f0f3f8"':`oninput="calcE('${p}','${n}')"`}></label>`;
  return`<div class="grid">
- <label>تاریخ شمسی (تایپ کنید یا از تقویم انتخاب کنید)${dfield(p+'date',ed.date)}</label>
+ <label>تاریخ شمسی${dfield(p+'date',ed.date)}</label>
  <label>وعده<select id="${p}meal"><option value="lunch" ${mealOf(ed)=='lunch'?'selected':''}>ناهار</option><option value="dinner" ${mealOf(ed)=='dinner'?'selected':''}>شام</option></select></label>
  <label>پروژه / گمرک<select id="${p}proj">${opts(D.projects,ed.projectId,pl)}</select></label>
  <label>رستوران تأمین‌کننده<select id="${p}rest">${opts(D.restaurants,ed.restId,x=>x.name)}</select></label>
  ${inp('staff','پرسنل مستقر (پروژه)',v(st))}${inp('customs','پرسنل گمرک',v(ed.customs))}${inp('misc','متفرقه',v(ed.misc))}
  <label>لیست نفرات متفرقه (اختیاری)<input id="${p}mnames" value="${q(ed.miscNames||'')}"></label>
- ${inp('cnt','تعداد کل (خودکار)',v(ed.count),1)}${inp('rate','نرخ هر پرس (ریال) — قابل ویرایش',v(ed.rate))}${inp('amt','جمع کل مبلغ (ریال) — قابل ویرایش',v(ed.amount))}
+ ${inp('cnt','تعداد کل (خودکار)',v(ed.count),1)}${inp('rate','نرخ هر پرس (ریال)',v(ed.rate))}${inp('amt','جمع کل مبلغ (ریال)',v(ed.amount))}
  ${withCopy?`<label>کپی برای چند روز بعد (پشت‌سرهم)<input id="${p}copy" inputmode="numeric" value="" placeholder="مثلاً ۵ = ۵ روز بعدی"></label>`:''}</div>
  <p class="note">تعداد کل = مستقر + گمرک + متفرقه. با تغییر تعداد یا نرخ، مبلغ و با تغییر مبلغ، نرخ خودکار محاسبه می‌شود؛ هر کدام را می‌توانید دستی اصلاح کنید.</p>`}
 function vOp(){const flt=ui.meal||'all';
@@ -494,7 +510,7 @@ function vMg(){const t=ui.tab.mg;let h=tabs('mg',[['dash','داشبورد مدی
  <label>درصد سود پیش‌فرض<input id="s_profit" inputmode="numeric" value="${fd(s.profit)}"></label>
  <label>روش محاسبه سود<select id="s_method"><option value="markup" ${s.method=='markup'?'selected':''}>سود روی بهای خرید (خرید × (۱+٪))</option><option value="margin" ${s.method=='margin'?'selected':''}>سود روی فروش (خرید ÷ (۱−٪))</option></select></label>
  <label>درصد ارزش افزوده<input id="s_vat" inputmode="numeric" value="${fd(s.vat)}"></label>
- <label>کد کالای پیش‌فرض (سامانه مودیان)<input id="s_gcode" dir="ltr" value="${q(s.gcode||'')}"></label>
+ <label>کد کالا (سامانه مودیان) — یکسان برای همه فاکتورها<input id="s_gcode" dir="ltr" value="${q(s.gcode||'')}"></label>
  <label>واحد اندازه‌گیری<input id="s_unit" value="${q(s.unit||'عدد')}"></label>
  <label>روش پرداخت در خروجی مودیان<select id="s_settle"><option ${(s.settle||'نقدی')=='نقدی'?'selected':''}>نقدی</option><option ${s.settle=='نسیه'?'selected':''}>نسیه</option></select></label>
  <label>نام فروشنده<input id="s_seller" value="${q(s.seller)}"></label><label>شناسه ملی فروشنده<input id="s_snid" value="${q(s.snid)}"></label>
@@ -506,10 +522,73 @@ function vMg(){const t=ui.tab.mg;let h=tabs('mg',[['dash','داشبورد مدی
 function saveS(){const s=D.s;s.profit=num($('s_profit').value);s.method=$('s_method').value;s.vat=num($('s_vat').value);s.seller=$('s_seller').value;s.snid=$('s_snid').value;s.secon=$('s_secon').value;s.saddr=$('s_saddr').value;s.gcode=$('s_gcode').value.trim();s.unit=$('s_unit').value.trim()||'عدد';s.settle=$('s_settle').value;save();alert('ذخیره شد.')}
 function expD(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'}));a.download='catering-backup.json';a.click()}
 function impD(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{D=JSON.parse(r.result);save();draw()}catch(e){alert('فایل معتبر نیست.')}};r.readAsText(f)}
-function vDash(){const{C,R}=parties(),ap=D.invoices.filter(i=>i.status=='approved'),sale=sum(ap,i=>invTot(i).sale),cost=sum(ap,i=>i.cost),bs=batches();
- const rc=sum(C,c=>c.bal),py=sum(R,r=>r.bal),k=(l,v,c='')=>`<div class="kpi"><span>${l}</span><b class="${c}">${v}</b></div>`;
- const bars=(a,t)=>{const mx=Math.max(1,...a.map(x=>Math.abs(x.bal)));return`<div class="card"><h3>${t}</h3><table>${a.map(x=>`<tr><td>${x.name}</td><td style="width:40%"><div class="bar"><i style="width:${Math.abs(x.bal)/mx*100}%"></i></div></td><td>${fa(x.bal)}</td></tr>`).join('')}</table></div>`};
- return`<div class="grid">${k('مطالبات (از شرکت‌ها) - ریال',fa(rc),'ok')}${k('بدهی‌ها (به رستوران‌ها) - ریال',fa(py),'bad')}${k('فروش تأییدشده (بدون ارزش افزوده)',fa(sale))}${k('سود ناخالص',fa(sale-cost))}${k('بازه‌های در انتظار ارسال بهره‌برداری',fa(bs.filter(b=>!b.sent).length))}${k('بازه‌های در انتظار فاکتور',fa(bs.filter(b=>b.sent&&!b.inv).length))}${k('فاکتورهای پیش‌نویس',fa(D.invoices.filter(i=>i.status=='draft').length))}${k('جمع غذای فروخته‌شده',fa(sum(ap,i=>invTot(i).cnt)))}</div><div style="height:14px"></div>${bars(C,'مطالبات به تفکیک شرکت')}${bars(R,'بدهی به تفکیک رستوران')}`}
+/* ---------- داشبورد مدیریتی (نمودار + جزئیات با کلیک) ---------- */
+const PAL=['#2563eb','#16a34a','#f59e0b','#dc2626','#7c3aed','#0891b2','#db2777','#65a30d'];
+const f1=x=>(Math.round(x*10)/10).toLocaleString('fa-IR');
+const shortN=n=>{const a=Math.abs(n);return a>=1e9?f1(n/1e9)+' میلیارد':a>=1e6?f1(n/1e6)+' میلیون':fa(n)};
+const pctS=(a,b)=>b?f1(a/b*100)+'٪':'—';
+function go(role,tab,inv,led){mClose();ui.role=role;if(tab)ui.tab[role]=tab;ui.inv=inv||null;ui.led=led||null;ui.edit=null;ui.pay=null;draw();scrollTo(0,0)}
+function dashData(){const ap=D.invoices.filter(i=>i.status=='approved'),pr={};
+ const P=id=>pr[id]||(pr[id]={id,name:nm('projects',id),sale:0,cost:0,cnt:0,inv:0});D.projects.forEach(p=>P(p.id));
+ ap.forEach(i=>{const o=P(i.projectId),t=invTot(i);o.sale+=t.sale;o.cost+=i.cost;o.cnt+=t.cnt;o.inv++});
+ const[ty,tm]=today().split('/').map(Number),ms=[];
+ for(let k=5;k>=0;k--){let y=ty,m=tm-k;while(m<1){m+=12;y--}ms.push({key:y+'/'+p2(m),m,sale:0,cost:0})}
+ ap.forEach(i=>{const o=ms.find(x=>x.key==i.date.slice(0,7));if(o){o.sale+=invTot(i).sale;o.cost+=i.cost}});
+ const meal={lunch:{cnt:0,amt:0},dinner:{cnt:0,amt:0}};D.entries.forEach(e=>{const m=meal[mealOf(e)];m.cnt+=+e.count;m.amt+=+e.amount});
+ return{ap,sale:sum(ap,i=>invTot(i).sale),cost:sum(ap,i=>i.cost),pr:Object.values(pr),ms,meal}}
+const mbars=ms=>{const mx=Math.max(1,...ms.flatMap(m=>[m.sale,m.cost])),W=360,AW=W-56,gw=AW/ms.length,bw=gw*.3,H=120,B=140;
+ const grid=[0,.25,.5,.75,1].map(t=>{const y=B-t*H;return`<line x1="4" x2="${AW+4}" y1="${y}" y2="${y}" stroke="#e3e8f0"/><text x="${W-2}" y="${y+3}" text-anchor="end" class="ax">${t?shortN(mx*t):'۰'}</text>`}).join('');
+ const bars=ms.map((m,i)=>{const gx=4+(ms.length-1-i)*gw,hs=m.sale/mx*H,hc=m.cost/mx*H;
+  return`<g class="cl" onclick="dd('month','${m.key}')"><rect x="${gx}" y="0" width="${gw}" height="${B+22}" fill="transparent"/><rect x="${gx+gw*.18}" y="${B-hs}" width="${bw}" height="${hs}" rx="3" fill="#2563eb"><title>فروش: ${fa(m.sale)}</title></rect><rect x="${gx+gw*.18+bw+3}" y="${B-hc}" width="${bw}" height="${hc}" rx="3" fill="#f59e0b"><title>خرید: ${fa(m.cost)}</title></rect><text x="${gx+gw/2}" y="${B+14}" text-anchor="middle" class="ax">${MN[m.m-1]}</text></g>`}).join('');
+ return`<svg viewBox="0 0 ${W} ${B+22}" class="ch" role="img">${grid}${bars}</svg><div class="lgd"><span><i style="background:#2563eb"></i>فروش</span><span><i style="background:#f59e0b"></i>هزینه خرید</span></div>`};
+const donut=(items,fn,c1,c2)=>{const tot=sum(items,x=>x.v);if(!tot)return'<p class="note">هنوز داده‌ای وجود ندارد.</p>';let cum=0;
+ const seg=items.map((x,i)=>{const p=x.v/tot*100,r=`<circle class="cl" cx="21" cy="21" r="15.9155" fill="none" stroke="${PAL[i%PAL.length]}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${25-cum}" onclick="${fn}('${x.id}')"><title>${esc(x.name)}</title></circle>`;cum+=p;return r}).join('');
+ return`<div class="dn"><svg viewBox="0 0 42 42" class="donut" role="img">${seg}<text x="21" y="21" text-anchor="middle" class="dc1">${c1}</text><text x="21" y="25.5" text-anchor="middle" class="dc2">${c2}</text></svg><ul class="lg">${items.map((x,i)=>`<li class="cl" onclick="${fn}('${x.id}')"><i style="background:${PAL[i%PAL.length]}"></i><span>${esc(x.name)}</span><b>${pctS(x.v,tot)}</b></li>`).join('')}</ul></div>`};
+const hbars=(arr,fn,col)=>{const mx=Math.max(1,...arr.map(x=>Math.abs(x.v)));return arr.length?arr.map(x=>`<div class="hb cl" onclick="${fn}('${x.id}')"><span class="hn">${esc(x.name)}</span><b class="hv ${x.v<0?'bad':''}">${x.sub||shortN(x.v)}</b><div class="hbar"><i style="width:${Math.abs(x.v)/mx*100}%;background:${col}"></i></div></div>`).join(''):'<p class="note">هنوز داده‌ای وجود ندارد.</p>'};
+function vDash(){const{C,R}=parties(),A=dashData(),{ap,sale,cost,pr,ms,meal}=A,bs=batches(),rc=sum(C,c=>c.bal),py=sum(R,r=>r.bal);
+ const un=bs.filter(b=>!b.sent),tb=bs.filter(b=>b.sent&&!b.inv),dr=D.invoices.filter(i=>i.status=='draft'),mk=today().slice(0,7),me=D.entries.filter(e=>e.date.slice(0,7)==mk);
+ const tile=(ic,l,v,s,cls,k)=>`<button type="button" class="tile ${cls}" onclick="dd('${k}')"><span class="ti">${ic}</span><span class="tl">${l}</span><b class="tv" title="${v}">${v}</b><span class="ts">${s}</span></button>`;
+ const pv=pr.filter(p=>p.sale>0).sort((a,b)=>b.sale-a.sale),top=pv.slice(0,6),rest=pv.slice(6),items=top.map(p=>({id:p.id,name:p.name,v:p.sale}));
+ if(rest.length)items.push({id:'_',name:'سایر پروژه‌ها',v:sum(rest,p=>p.sale)});
+ const tm=meal.lunch.cnt+meal.dinner.cnt,pl=tm?meal.lunch.cnt/tm*100:0;
+ const act=[...D.entries.map(e=>({d:e.date,t:'🍽',x:`ثبت ${mealFa(mealOf(e))} — ${esc(nm('projects',e.projectId))} — ${fa(e.count)} پرس`})),...D.invoices.map(i=>({d:i.date,t:'🧾',x:`فاکتور ${fd(i.no)} — ${esc(nm('companies',i.companyId))}`,k:i.id})),...D.payments.map(p=>({d:p.date,t:p.kind=='in'?'⬇️':'⬆️',x:`${p.kind=='in'?'دریافت از':'پرداخت به'} ${esc(nm(p.kind=='in'?'companies':'restaurants',p.pid))} — ${fa(p.amount)}`}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8);
+ return`<div class="tiles">
+ ${tile('💰','مطالبات از شرکت‌ها',shortN(rc),fa(rc)+' ریال','ok','rc')}${tile('🏪','بدهی به رستوران‌ها',shortN(py),fa(py)+' ریال','bad','py')}
+ ${tile('🧾','فروش تأییدشده',shortN(sale),fa(ap.length)+' فاکتور (بدون ارزش افزوده)','','sale')}${tile('📈','سود ناخالص',shortN(sale-cost),'حاشیه سود: '+pctS(sale-cost,sale),(sale-cost)<0?'bad':'ok','profit')}
+ ${tile('⏳','در انتظار ارسال بهره‌برداری',fa(un.length),fa(sum(un,b=>b.amt))+' ریال','warn','unsent')}${tile('📤','در انتظار صدور فاکتور',fa(tb.length),fa(sum(tb,b=>b.amt))+' ریال','warn','tobill')}
+ ${tile('✏️','فاکتور پیش‌نویس',fa(dr.length),'منتظر تأیید','','draft')}${tile('🍽','پرس فروخته‌شده',fa(sum(ap,i=>invTot(i).cnt)),'ماه جاری: '+fa(sum(me,e=>+e.count))+' پرس ثبت‌شده','','portions')}</div>
+ <div class="chips"><button type="button" class="chip" onclick="go('mg','setup')">🏗 ${fa(D.projects.length)} پروژه / گمرک</button><button type="button" class="chip" onclick="go('mg','setup')">🏢 ${fa(D.companies.length)} شرکت</button><button type="button" class="chip" onclick="go('mg','setup')">🏪 ${fa(D.restaurants.length)} رستوران</button><button type="button" class="chip" onclick="go('mg','menu')">🍲 ${fa(D.foods.length)} غذا در منو</button><button type="button" class="chip" onclick="dd('thismonth')">📅 ثبت این ماه: ${fa(me.length)} ردیف</button></div>
+ <div class="dg">
+ <div class="card wide"><h3>فروش و هزینه خرید — ۶ ماه اخیر <span class="note">(برای جزئیات روی هر ماه بزنید)</span></h3>${mbars(ms)}</div>
+ <div class="card"><h3>سهم پروژه‌ها از فروش</h3>${donut(items,'ddP',shortN(sale),'کل فروش')}</div>
+ <div class="card"><h3>ناهار و شام</h3>${tm?`<div class="stk"><i class="cl" style="width:${pl}%;background:#f59e0b" onclick="dd('meal','lunch')"></i><i class="cl" style="width:${100-pl}%;background:#2563eb" onclick="dd('meal','dinner')"></i></div>
+ <div class="mls"><button type="button" class="cl" onclick="dd('meal','lunch')"><i style="background:#f59e0b"></i>ناهار<b>${fa(meal.lunch.cnt)} پرس</b><span>${shortN(meal.lunch.amt)} ریال</span></button><button type="button" class="cl" onclick="dd('meal','dinner')"><i style="background:#2563eb"></i>شام<b>${fa(meal.dinner.cnt)} پرس</b><span>${shortN(meal.dinner.amt)} ریال</span></button></div>`:'<p class="note">هنوز داده‌ای وجود ندارد.</p>'}</div>
+ <div class="card"><h3>سود به تفکیک پروژه</h3>${hbars(pr.filter(p=>p.sale>0).map(p=>({id:p.id,name:p.name,v:p.sale-p.cost,sub:shortN(p.sale-p.cost)+' ('+pctS(p.sale-p.cost,p.sale)+')'})).sort((a,b)=>b.v-a.v),'ddP','#16a34a')}</div>
+ <div class="card"><h3>مطالبات به تفکیک شرکت</h3>${hbars(C.map(c=>({id:c.id,name:c.name,v:c.bal})).sort((a,b)=>b.v-a.v),'ddC','#2563eb')}</div>
+ <div class="card"><h3>بدهی به تفکیک رستوران</h3>${hbars(R.map(r=>({id:r.id,name:r.name,v:r.bal})).sort((a,b)=>b.v-a.v),'ddR','#dc2626')}</div>
+ <div class="card"><h3>آخرین فعالیت‌ها</h3>${act.length?`<ul class="act">${act.map(a=>`<li ${a.k?`class="cl" onclick="go('ac','inv','${a.k}')"`:''}><span>${a.t}</span><span class="ax2">${fd(a.d)}</span><span class="ax3">${a.x}</span></li>`).join('')}</ul>`:'<p class="note">هنوز فعالیتی ثبت نشده است.</p>'}</div>
+ </div>`}
+const ddP=id=>dd('project',id),ddC=id=>go('mg','accounts',null,'c:'+id),ddR=id=>go('mg','accounts',null,'r:'+id);
+function dd(k,a){const{C,R}=parties(),A=dashData(),bs=batches(),T=(h,r)=>`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.length?r.map(x=>`<tr>${x.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${h.length}">موردی وجود ندارد.</td></tr>`}</table></div>`;
+ const btn=(l,f)=>`<div class="row"><button type="button" class="btn" onclick="${f}">${l}</button></div>`,invRow=i=>{const t=invTot(i);return[fd(i.no),fd(i.date),esc(nm('companies',i.companyId)),esc(nm('projects',i.projectId))+' '+mealTag(i.meal),fa(t.sale),fa(t.vat),fa(t.total),`<button type="button" class="btn s sm" onclick="go('ac','inv','${i.id}')">باز کردن</button>`]},IH=['شماره','تاریخ','خریدار','پروژه','فروش','ارزش افزوده','جمع کل',''];
+ const bRow=b=>{const pj=D.projects.find(p=>p.id==b.projectId)||{};return[esc(pj.name||'—')+' '+mealTag(b.meal),perLabel(b.pk),fa(b.cnt),fa(b.amt)]};
+ let t='',h='';
+ if(k=='rc'||k=='py'){const L=k=='rc'?C:R;t=k=='rc'?'💰 مطالبات از شرکت‌ها':'🏪 بدهی به رستوران‌ها';h=T(['نام',k=='rc'?'جمع فاکتورهای تأییدشده':'جمع خرید ارسال‌شده',k=='rc'?'دریافت‌شده':'پرداخت‌شده','مانده',''],L.map(x=>[esc(x.name),fa(x.due),fa(x.paid),`<b>${fa(x.bal)}</b>`,`<button type="button" class="btn s sm" onclick="go('mg','accounts',null,'${k=='rc'?'c':'r'}:${x.id}')">صورت‌حساب</button>`]))+btn('رفتن به حساب‌های مالی',"go('mg','accounts')")}
+ else if(k=='sale'){t='🧾 فاکتورهای تأییدشده';h=T(IH,A.ap.map(invRow))+btn('رفتن به صدور فاکتور',"go('ac','inv')")}
+ else if(k=='profit'){t='📈 سود به تفکیک پروژه';h=T(['پروژه','فروش','هزینه خرید','سود','حاشیه سود'],A.pr.filter(p=>p.sale>0).map(p=>[`<a class="cl" onclick="dd('project','${p.id}')">${esc(p.name)}</a>`,fa(p.sale),fa(p.cost),`<b>${fa(p.sale-p.cost)}</b>`,pctS(p.sale-p.cost,p.sale)]))}
+ else if(k=='unsent'){t='⏳ بازه‌های در انتظار ارسال';h=T(['پروژه','بازه','پرس','مبلغ'],bs.filter(b=>!b.sent).map(bRow))+btn('رفتن به بهره‌برداری',"go('op')")}
+ else if(k=='tobill'){t='📤 بازه‌های در انتظار صدور فاکتور';h=T(['پروژه','بازه','پرس','مبلغ'],bs.filter(b=>b.sent&&!b.inv).map(bRow))+btn('رفتن به صدور فاکتور',"go('ac','inv')")}
+ else if(k=='draft'){t='✏️ فاکتورهای پیش‌نویس';h=T(IH,D.invoices.filter(i=>i.status=='draft').map(invRow))}
+ else if(k=='portions'){t='🍽 پرس فروخته‌شده به تفکیک پروژه';h=T(['پروژه','پرس','فروش'],A.pr.filter(p=>p.cnt>0).map(p=>[esc(p.name),fa(p.cnt),fa(p.sale)]))}
+ else if(k=='thismonth'){const mk=today().slice(0,7),g={};D.entries.filter(e=>e.date.slice(0,7)==mk).forEach(e=>{const id=e.projectId+'|'+mealOf(e),o=g[id]||(g[id]={p:e.projectId,m:mealOf(e),c:0,a:0,n:0});o.c+=+e.count;o.a+=+e.amount;o.n++});
+  t='📅 ثبت‌های ماه جاری';h=T(['پروژه','وعده','روز ثبت‌شده','پرس','مبلغ'],Object.values(g).map(o=>[esc(nm('projects',o.p)),mealFa(o.m),fa(o.n),fa(o.c),fa(o.a)]))+btn('رفتن به بهره‌برداری',"go('op')")}
+ else if(k=='month'){const[y,m]=a.split('/').map(Number);t='📊 فاکتورهای '+MN[m-1]+' '+fd(y);h=T(IH,A.ap.filter(i=>i.date.slice(0,7)==a).map(invRow))}
+ else if(k=='meal'){const g={};D.entries.filter(e=>mealOf(e)==a).forEach(e=>{const o=g[e.projectId]||(g[e.projectId]={c:0,a:0});o.c+=+e.count;o.a+=+e.amount});
+  t='🍽 '+mealFa(a)+' به تفکیک پروژه';h=T(['پروژه','پرس','مبلغ خرید'],Object.entries(g).map(([id,o])=>[esc(nm('projects',id)),fa(o.c),fa(o.a)]))}
+ else if(k=='project'){if(a=='_')return dd('profit');const p=A.pr.find(x=>x.id==a)||{name:'—',sale:0,cost:0,cnt:0};t='🏗 '+p.name;
+  h=`<p>فروش: <b>${fa(p.sale)}</b> — هزینه خرید: <b>${fa(p.cost)}</b> — سود: <b>${fa(p.sale-p.cost)}</b> (${pctS(p.sale-p.cost,p.sale)}) — ${fa(p.cnt)} پرس</p>`+T(IH,D.invoices.filter(i=>i.projectId==a).map(invRow))}
+ modal(t,h,null)}
+
 function ledger(sel){if(!sel)return'';const[t,id]=sel.split(':');let ev=[];
  if(t=='c'){D.invoices.filter(i=>i.companyId==id&&i.status=='approved').forEach(i=>ev.push({d:i.date,x:'فاکتور شماره '+fd(i.no),a:invTot(i).total,b:0}));D.payments.filter(p=>p.kind=='in'&&p.pid==id).forEach(p=>ev.push({d:p.date,x:'دریافت '+(p.note||''),a:0,b:p.amount}))}
  else{D.entries.filter(e=>e.sent&&e.restId==id).forEach(e=>ev.push({d:e.date,x:`خرید ${fa(e.count)} پرس (${nm('projects',e.projectId)})`,a:e.amount,b:0}));D.payments.filter(p=>p.kind=='out'&&p.pid==id).forEach(p=>ev.push({d:p.date,x:'پرداخت '+(p.note||''),a:0,b:p.amount}))}
