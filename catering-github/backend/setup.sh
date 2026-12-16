@@ -1642,8 +1642,9 @@ cat > routes/web.php <<'PHP'
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => response()->file(public_path('app.html')));
-Route::get('/app', fn () => response()->file(public_path('app.html')));
+$page = fn () => response()->file(public_path('app.html'), ['Content-Type' => 'text/html; charset=UTF-8']);
+Route::get('/', $page);
+Route::get('/app', $page);
 PHP
 
 php artisan migrate --seed --force
